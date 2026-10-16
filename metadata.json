@@ -1,0 +1,6 @@
+{
+  "name": "Blikem | Materiales Eléctricos e Iluminación",
+  "description": "Blikem - Distribuidor Mayorista y Minorista en Electricidad e Iluminación. Insumos de electrónica y asesoramiento técnico profesional para obras y proyectos.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

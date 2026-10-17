@@ -3,16 +3,16 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     function isValidId(id) {
-      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
     function isValidProduct(data) {
       return data.name is string && data.name.size() > 0 && data.name.size() <= 200
         && data.sku is string && data.sku.size() > 0 && data.sku.size() <= 50
-        && data.category is string && data.category.size() <= 50
+        && data.category is string && data.category.size() > 0 && data.category.size() <= 100
         && data.priceRetail is number && data.priceRetail >= 0
         && data.priceWholesale is number && data.priceWholesale >= 0
-        && (!('stockQuantity' in data) || data.stockQuantity is number);
+        && (!('stockQuantity' in data) || (data.stockQuantity is number && data.stockQuantity >= 0));
     }
 
     function isValidCategory(data) {

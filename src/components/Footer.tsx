@@ -1,5 +1,6 @@
 import React from 'react';
 import { Zap, ShieldCheck, ArrowUp, Lock } from 'lucide-react';
+import { WHATSAPP_DISPLAY_PHONE, getWhatsAppUrl } from '../constants/contact';
 
 interface FooterProps {
   onOpenAdmin?: () => void;
@@ -112,7 +113,14 @@ export const Footer: React.FC<FooterProps> = ({ onOpenAdmin }) => {
               </li>
               <li>
                 <span className="block text-slate-200 font-semibold">WhatsApp Oficial:</span>
-                +54 9 11 5555-4321
+                <a
+                  href={getWhatsAppUrl('Hola Blikem, quisiera realizar una consulta')}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-amber-400 hover:text-amber-300 transition-colors inline-flex items-center gap-1 font-medium"
+                >
+                  {WHATSAPP_DISPLAY_PHONE}
+                </a>
               </li>
               <li>
                 <span className="block text-slate-200 font-semibold">Email:</span>

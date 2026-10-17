@@ -1,3 +1,5 @@
+import { normalizeSearchText } from './sanitize';
+
 export interface CalculableProduct {
   id?: string;
   name: string;
@@ -69,13 +71,13 @@ export function calculateCartTotals(
   };
 }
 
-export function filterProducts<T extends { name: string; description: string; category: string; sku: string; priceRetail: number; isFeatured?: boolean }>(
+export function filterProducts<T extends { name: string; description?: string; category: string; sku: string; priceRetail: number; isFeatured?: boolean; brand?: string; specs?: { label: string; value: string }[] }>(
   products: T[],
   searchQuery: string,
   selectedCategory: string,
   sortBy: 'featured' | 'price-asc' | 'price-desc' | 'name' = 'featured'
 ): T[] {
-  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const normalizedQuery = normalizeSearchText(searchQuery);
 
   const filtered = products.filter((p) => {
     const matchesCategory = selectedCategory === 'all' || p.category === selectedCategory;
@@ -83,11 +85,15 @@ export function filterProducts<T extends { name: string; description: string; ca
 
     if (!normalizedQuery) return true;
 
-    return (
-      p.name.toLowerCase().includes(normalizedQuery) ||
-      p.sku.toLowerCase().includes(normalizedQuery) ||
-      p.description.toLowerCase().includes(normalizedQuery)
+    const nameMatch = normalizeSearchText(p.name).includes(normalizedQuery);
+    const skuMatch = normalizeSearchText(p.sku).includes(normalizedQuery);
+    const descMatch = normalizeSearchText(p.description || '').includes(normalizedQuery);
+    const brandMatch = normalizeSearchText(p.brand || '').includes(normalizedQuery);
+    const specsMatch = (p.specs || []).some(
+      (s) => normalizeSearchText(s.label).includes(normalizedQuery) || normalizeSearchText(s.value).includes(normalizedQuery)
     );
+
+    return nameMatch || skuMatch || descMatch || brandMatch || specsMatch;
   });
 
   return filtered.sort((a, b) => {

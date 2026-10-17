@@ -1,5 +1,6 @@
 import React from 'react';
 import { Building2, Percent, Truck, FileCheck, Phone, ArrowUpRight } from 'lucide-react';
+import { getWhatsAppUrl } from '../constants/contact';
 
 interface WholesaleBenefitsProps {
   onEnableWholesale: () => void;
@@ -92,7 +93,7 @@ export const WholesaleBenefits: React.FC<WholesaleBenefitsProps> = ({
               </button>
 
               <a
-                href="https://wa.me/5491155554321?text=Hola%20Blikem!%20Quisiera%20abrir%20cuenta%20mayorista%20y%20solicitar%20la%20lista%20de%20precios%20gremio."
+                href={getWhatsAppUrl('Hola Blikem! Quisiera abrir cuenta mayorista y solicitar la lista de precios gremio.')}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center justify-center gap-2 px-6 py-3.5 text-sm font-semibold text-white bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg transition-colors"

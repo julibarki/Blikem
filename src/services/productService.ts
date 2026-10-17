@@ -56,6 +56,62 @@ export function handleFirestoreError(error: unknown, operationType: OperationTyp
   throw new Error(JSON.stringify(errInfo));
 }
 
+/**
+ * Translates Firestore errors and error info into user-friendly Spanish explanations.
+ */
+export function getReadableFirestoreErrorMessage(error: unknown): string {
+  if (!error) return 'Ocurrió un error inesperado al procesar los datos.';
+  const rawMessage = error instanceof Error ? error.message : String(error);
+
+  let message = rawMessage;
+  try {
+    const parsed = JSON.parse(rawMessage);
+    if (parsed && typeof parsed === 'object' && parsed.error) {
+      message = parsed.error;
+    }
+  } catch {
+    // not JSON
+  }
+
+  const lower = message.toLowerCase();
+  if (lower.includes('permission-denied') || lower.includes('missing or insufficient permissions')) {
+    return 'Permiso insuficiente para modificar la base de datos. Verifique sus credenciales.';
+  }
+  if (lower.includes('client is offline') || lower.includes('failed to get document') || lower.includes('network')) {
+    return 'Sin conexión con la nube. Los cambios se guardaron localmente y se sincronizarán al recuperar la red.';
+  }
+  if (lower.includes('quota exceeded') || lower.includes('resource-exhausted')) {
+    return 'Se alcanzó el límite diario de lecturas/escrituras en Firestore. Intente más tarde.';
+  }
+  if (lower.includes('unsupported field value: undefined')) {
+    return 'Error de formato: un campo contenía un valor indefinido.';
+  }
+  if (lower.includes('exceeds maximum size')) {
+    return 'La imagen o el producto supera el tamaño máximo permitido de 1MB por documento.';
+  }
+
+  return `Detalle técnico: ${message.slice(0, 160)}`;
+}
+
+/**
+ * Removes undefined keys to prevent Firestore "unsupported field value: undefined" runtime rejections.
+ */
+function sanitizeDocData<T extends Record<string, any>>(data: T): Record<string, any> {
+  const clean: Record<string, any> = {};
+  for (const [key, value] of Object.entries(data)) {
+    if (value !== undefined) {
+      if (Array.isArray(value)) {
+        clean[key] = value.map((item) => (typeof item === 'object' && item !== null ? sanitizeDocData(item) : item));
+      } else if (typeof value === 'object' && value !== null && !(value instanceof Date)) {
+        clean[key] = sanitizeDocData(value);
+      } else {
+        clean[key] = value;
+      }
+    }
+  }
+  return clean;
+}
+
 const PRODUCTS_COLLECTION = 'products';
 const CATEGORIES_COLLECTION = 'categories';
 
@@ -76,10 +132,27 @@ export async function saveProductToFirestore(product: Product): Promise<void> {
   const path = `${PRODUCTS_COLLECTION}/${product.id}`;
   try {
     const { id, ...dataToSave } = product;
-    await setDoc(doc(db, PRODUCTS_COLLECTION, product.id), {
+    const cleanData = sanitizeDocData({
       ...dataToSave,
+      name: product.name.trim(),
+      sku: product.sku.trim().toUpperCase(),
+      category: product.category,
+      categoryLabel: product.categoryLabel || 'General',
+      brand: product.brand || 'Blikem Pro',
+      description: product.description || '',
+      priceRetail: Math.max(0, Number(product.priceRetail) || 0),
+      priceWholesale: Math.max(0, Number(product.priceWholesale) || 0),
+      minWholesaleQty: Math.max(1, Number(product.minWholesaleQty) || 1),
+      inStock: Boolean(product.inStock),
+      stockQuantity: Math.max(0, Number(product.stockQuantity) || 0),
+      isFeatured: Boolean(product.isFeatured),
+      image: product.image || '',
+      fallbackGradient: product.fallbackGradient || 'from-slate-500/10 to-zinc-500/10',
+      specs: Array.isArray(product.specs) ? product.specs : [],
       updatedAt: new Date().toISOString(),
     });
+
+    await setDoc(doc(db, PRODUCTS_COLLECTION, product.id), cleanData);
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }
@@ -122,9 +195,7 @@ export function subscribeToProducts(
       snapshot.forEach((d) => {
         items.push({ id: d.id, ...d.data() } as Product);
       });
-      if (items.length > 0) {
-        onUpdate(items);
-      }
+      onUpdate(items);
     },
     (error) => {
       console.warn('Snapshot listener notice:', error);
@@ -151,7 +222,14 @@ export async function saveCategoryToFirestore(category: CategoryItem): Promise<v
   const path = `${CATEGORIES_COLLECTION}/${category.id}`;
   try {
     const { id, ...dataToSave } = category;
-    await setDoc(doc(db, CATEGORIES_COLLECTION, category.id), dataToSave);
+    const cleanData = sanitizeDocData({
+      ...dataToSave,
+      name: category.name.trim(),
+      description: category.description?.trim() || '',
+      order: Number(category.order) || 0,
+      updatedAt: new Date().toISOString(),
+    });
+    await setDoc(doc(db, CATEGORIES_COLLECTION, category.id), cleanData);
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }
@@ -193,9 +271,7 @@ export function subscribeToCategories(
       snapshot.forEach((d) => {
         items.push({ id: d.id, ...d.data() } as CategoryItem);
       });
-      if (items.length > 0) {
-        onUpdate(items);
-      }
+      onUpdate(items);
     },
     (error) => {
       console.warn('Category snapshot notice:', error);

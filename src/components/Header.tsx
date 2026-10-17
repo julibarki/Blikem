@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ShoppingBag, Menu, X, PhoneCall, Zap, Building2, Lock } from 'lucide-react';
+import { getWhatsAppUrl } from '../constants/contact';
 
 interface HeaderProps {
   cartCount: number;
@@ -170,7 +171,7 @@ export const Header: React.FC<HeaderProps> = ({
 
             <div className="pt-2 space-y-2">
               <a
-                href="https://wa.me/5491155554321?text=Hola%20Blikem%2C%20quisiera%20hacer%20una%20consulta"
+                href={getWhatsAppUrl('Hola Blikem, quisiera hacer una consulta')}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center justify-center gap-2 w-full px-4 py-2.5 text-sm font-semibold text-slate-900 bg-amber-400 hover:bg-amber-500 rounded-lg transition-colors"

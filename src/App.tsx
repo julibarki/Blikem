@@ -11,8 +11,9 @@ import { AdminPanel } from './components/AdminPanel';
 import { PRODUCTS_DATA } from './data/products';
 import { INITIAL_CATEGORIES } from './data/categories';
 import { CartItem, Product, CategoryItem } from './types';
-import { MessageSquare, Check, Cloud } from 'lucide-react';
+import { MessageSquare, Check, Cloud, AlertTriangle, AlertCircle, Info } from 'lucide-react';
 import { testFirebaseConnection } from './firebase';
+import { getWhatsAppUrl } from './constants/contact';
 import {
   seedProductsIfEmpty,
   saveProductToFirestore,
@@ -22,6 +23,7 @@ import {
   saveCategoryToFirestore,
   deleteCategoryFromFirestore,
   subscribeToCategories,
+  getReadableFirestoreErrorMessage,
 } from './services/productService';
 
 export default function App() {
@@ -40,14 +42,12 @@ export default function App() {
 
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isAdminOpen, setIsAdminOpen] = useState(false);
-  const [productToEditId, setProductToEditId] = useState<string | null>(null);
   const [isWholesale, setIsWholesale] = useState(false);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-
-  const handleEditProductFromCatalog = (product: Product) => {
-    setProductToEditId(product.id);
-    setIsAdminOpen(true);
-  };
+  const [cloudSyncError, setCloudSyncError] = useState<string | null>(null);
+  const [toast, setToast] = useState<{
+    message: string;
+    type: 'success' | 'warning' | 'error' | 'info';
+  } | null>(null);
 
   // Initialize and synchronize with Firebase Firestore
   useEffect(() => {
@@ -55,8 +55,11 @@ export default function App() {
     let unsubCategories: (() => void) | undefined;
 
     async function initFirebaseData() {
-      await testFirebaseConnection();
-      setIsCloudConnected(true);
+      const isConnected = await testFirebaseConnection();
+      setIsCloudConnected(isConnected);
+      if (!isConnected) {
+        setCloudSyncError('Modo sin conexión con Firestore: utilizando almacenamiento local.');
+      }
 
       try {
         // Seed & sync categories
@@ -69,6 +72,9 @@ export default function App() {
           if (cloudCats.length > 0) {
             setCategories(cloudCats);
           }
+        }, (err) => {
+          console.warn('Categories subscription notice:', err);
+          setCloudSyncError(getReadableFirestoreErrorMessage(err));
         });
 
         // Seed & sync products
@@ -95,9 +101,13 @@ export default function App() {
             });
             setProducts(merged);
           }
+        }, (err) => {
+          console.warn('Products subscription notice:', err);
+          setCloudSyncError(getReadableFirestoreErrorMessage(err));
         });
       } catch (err) {
         console.warn('Could not establish live Firestore streams:', err);
+        setCloudSyncError(getReadableFirestoreErrorMessage(err));
       }
     }
 
@@ -117,11 +127,21 @@ export default function App() {
     }
   }, [cart]);
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
+  // Save catalog changes to local cache as fallback
+  useEffect(() => {
+    try {
+      localStorage.setItem('blikem_products_cache', JSON.stringify(products));
+      localStorage.setItem('blikem_categories_cache', JSON.stringify(categories));
+    } catch {
+      // ignore
+    }
+  }, [products, categories]);
+
+  const showToast = (message: string, type: 'success' | 'warning' | 'error' | 'info' = 'success') => {
+    setToast({ message, type });
     setTimeout(() => {
-      setToastMessage(null);
-    }, 2400);
+      setToast(null);
+    }, type === 'error' ? 5000 : 3200);
   };
 
   const handleAddToCart = (product: Product, quantity = 1) => {
@@ -136,7 +156,7 @@ export default function App() {
       }
       return [...prev, { product, quantity }];
     });
-    showToast(`Se agregó "${product.name.slice(0, 32)}..." al presupuesto.`);
+    showToast(`Se agregó "${product.name.slice(0, 32)}..." al presupuesto.`, 'success');
   };
 
   const handleUpdateQuantity = (productId: string, quantity: number) => {
@@ -162,7 +182,7 @@ export default function App() {
   const handleToggleWholesale = () => {
     setIsWholesale((prev) => {
       const next = !prev;
-      showToast(next ? 'Tarifa mayorista activada.' : 'Tarifa minorista regular activada.');
+      showToast(next ? 'Tarifa mayorista activada.' : 'Tarifa minorista regular activada.', 'info');
       return next;
     });
   };
@@ -185,26 +205,34 @@ export default function App() {
       )
     );
 
-    showToast(`Guardando "${product.name.slice(0, 24)}..." en la nube...`);
+    showToast(`Guardando "${product.name.slice(0, 24)}..." en la nube...`, 'info');
 
     try {
       await saveProductToFirestore(product);
-      showToast(`Producto guardado y sincronizado en la nube.`);
+      setCloudSyncError(null);
+      showToast(`Producto "${product.name}" guardado y sincronizado en la nube.`, 'success');
     } catch (err) {
       console.warn('Could not save to Firestore, local state preserved:', err);
+      const friendlyErr = getReadableFirestoreErrorMessage(err);
+      setCloudSyncError(friendlyErr);
+      showToast(`Aviso al guardar en la nube: ${friendlyErr}`, 'warning');
     }
   };
 
   const handleDeleteProduct = async (productId: string) => {
     setProducts((prev) => prev.filter((p) => p.id !== productId));
     setCart((prev) => prev.filter((item) => item.product.id !== productId));
-    showToast('Eliminando de la base de datos...');
+    showToast('Eliminando de la base de datos...', 'info');
 
     try {
       await deleteProductFromFirestore(productId);
-      showToast('Producto eliminado exitosamente.');
+      setCloudSyncError(null);
+      showToast('Producto eliminado exitosamente de la base de datos.', 'success');
     } catch (err) {
       console.warn('Could not delete from Firestore, local state preserved:', err);
+      const friendlyErr = getReadableFirestoreErrorMessage(err);
+      setCloudSyncError(friendlyErr);
+      showToast(`Aviso al eliminar en la nube: ${friendlyErr}`, 'warning');
     }
   };
 
@@ -212,7 +240,7 @@ export default function App() {
     setProducts(PRODUCTS_DATA);
     setCategories(INITIAL_CATEGORIES);
     localStorage.removeItem('blikem_catalog');
-    showToast('Restableciendo catálogo y categorías en Firestore...');
+    showToast('Restableciendo catálogo y categorías en Firestore...', 'info');
 
     try {
       for (const c of INITIAL_CATEGORIES) {
@@ -221,9 +249,13 @@ export default function App() {
       for (const p of PRODUCTS_DATA) {
         await saveProductToFirestore(p);
       }
-      showToast('Catálogo y categorías restablecidos.');
+      setCloudSyncError(null);
+      showToast('Catálogo y categorías restablecidos en la nube con éxito.', 'success');
     } catch (err) {
       console.warn('Could not reset Firestore:', err);
+      const friendlyErr = getReadableFirestoreErrorMessage(err);
+      setCloudSyncError(friendlyErr);
+      showToast(`Aviso de restablecimiento: ${friendlyErr}`, 'warning');
     }
   };
 
@@ -238,25 +270,33 @@ export default function App() {
       return [...prev, category];
     });
 
-    showToast(`Guardando categoría "${category.name}" en la nube...`);
+    showToast(`Guardando categoría "${category.name}" en la nube...`, 'info');
 
     try {
       await saveCategoryToFirestore(category);
-      showToast(`Categoría "${category.name}" guardada en Firestore.`);
+      setCloudSyncError(null);
+      showToast(`Categoría "${category.name}" guardada en Firestore.`, 'success');
     } catch (err) {
       console.warn('Could not save category to Firestore:', err);
+      const friendlyErr = getReadableFirestoreErrorMessage(err);
+      setCloudSyncError(friendlyErr);
+      showToast(`Aviso de categoría: ${friendlyErr}`, 'warning');
     }
   };
 
   const handleDeleteCategory = async (categoryId: string) => {
     setCategories((prev) => prev.filter((c) => c.id !== categoryId));
-    showToast('Eliminando categoría en la nube...');
+    showToast('Eliminando categoría en la nube...', 'info');
 
     try {
       await deleteCategoryFromFirestore(categoryId);
-      showToast('Categoría eliminada con éxito.');
+      setCloudSyncError(null);
+      showToast('Categoría eliminada con éxito de la base de datos.', 'success');
     } catch (err) {
       console.warn('Could not delete category from Firestore:', err);
+      const friendlyErr = getReadableFirestoreErrorMessage(err);
+      setCloudSyncError(friendlyErr);
+      showToast(`Aviso al eliminar categoría: ${friendlyErr}`, 'warning');
     }
   };
 
@@ -307,7 +347,6 @@ export default function App() {
           isWholesale={isWholesale}
           onAddToCart={handleAddToCart}
           cartItemIds={cartItemIds}
-          onEditProduct={handleEditProductFromCatalog}
         />
 
         <PersonalizedAdvice />
@@ -342,10 +381,7 @@ export default function App() {
       {/* Admin Panel Modal */}
       <AdminPanel
         isOpen={isAdminOpen}
-        onClose={() => {
-          setIsAdminOpen(false);
-          setProductToEditId(null);
-        }}
+        onClose={() => setIsAdminOpen(false)}
         products={products}
         categories={categories}
         onSaveProduct={handleSaveProduct}
@@ -353,28 +389,48 @@ export default function App() {
         onSaveCategory={handleSaveCategory}
         onDeleteCategory={handleDeleteCategory}
         onResetCatalog={handleResetCatalog}
-        initialEditingProductId={productToEditId}
-        onClearInitialEditingProduct={() => setProductToEditId(null)}
+        cloudSyncError={cloudSyncError}
       />
 
       {/* Toast Notification */}
-      {toastMessage && (
+      {toast && (
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-6 left-6 z-50 flex items-center gap-2.5 px-4 py-3 bg-slate-900 text-white rounded-xl shadow-lg border border-slate-800 text-xs font-semibold animate-in fade-in slide-in-from-bottom-2"
+          className={`fixed bottom-6 left-6 z-50 flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-xl border text-xs font-semibold animate-in fade-in slide-in-from-bottom-2 max-w-md ${
+            toast.type === 'error'
+              ? 'bg-rose-950 text-rose-100 border-rose-800'
+              : toast.type === 'warning'
+              ? 'bg-amber-950 text-amber-100 border-amber-800'
+              : toast.type === 'info'
+              ? 'bg-slate-900 text-slate-100 border-slate-700'
+              : 'bg-slate-900 text-white border-slate-800'
+          }`}
         >
-          <div className="w-4 h-4 rounded-full bg-emerald-500 flex items-center justify-center text-slate-950 shrink-0">
-            <Check className="w-2.5 h-2.5 stroke-[3]" />
+          <div
+            className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${
+              toast.type === 'error'
+                ? 'bg-rose-500 text-white'
+                : toast.type === 'warning'
+                ? 'bg-amber-400 text-slate-950'
+                : toast.type === 'info'
+                ? 'bg-blue-400 text-slate-950'
+                : 'bg-emerald-500 text-slate-950'
+            }`}
+          >
+            {toast.type === 'error' && <AlertCircle className="w-3 h-3 stroke-[2.5]" />}
+            {toast.type === 'warning' && <AlertTriangle className="w-3 h-3 stroke-[2.5]" />}
+            {toast.type === 'info' && <Info className="w-3 h-3 stroke-[2.5]" />}
+            {toast.type === 'success' && <Check className="w-2.5 h-2.5 stroke-[3]" />}
           </div>
-          <span>{toastMessage}</span>
+          <span>{toast.message}</span>
         </div>
       )}
 
       {/* Quick WhatsApp Floating Action Button */}
       <aside aria-label="Contacto rápido" className="fixed bottom-6 right-6 z-40">
         <a
-          href="https://wa.me/5491155554321?text=Hola%20Blikem!%20Quisiera%20asesoramiento%20sobre%20materiales%20eléctricos."
+          href={getWhatsAppUrl('Hola Blikem! Quisiera asesoramiento sobre materiales eléctricos.')}
           target="_blank"
           rel="noopener noreferrer"
           aria-label="Contactar a Blikem por WhatsApp"

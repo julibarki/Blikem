@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Lightbulb, Wrench, CheckCircle2, MessageSquare, Send, Clock, FileText, UserCheck } from 'lucide-react';
 import { ProjectAdviceForm } from '../types';
+import { getWhatsAppUrl } from '../constants/contact';
 
 export const PersonalizedAdvice: React.FC = () => {
   const [formState, setFormState] = useState<ProjectAdviceForm>({
@@ -41,10 +42,8 @@ export const PersonalizedAdvice: React.FC = () => {
   };
 
   const handleWhatsAppRedirect = () => {
-    const text = encodeURIComponent(
-      `Hola Blikem! Mi nombre es ${formState.name}. Quisiera solicitar asesoramiento técnico para un proyecto de tipo ${formState.projectType} en etapa ${formState.stage}. Mensaje: ${formState.details || 'Requiero asesoramiento integral'}`
-    );
-    window.open(`https://wa.me/5491155554321?text=${text}`, '_blank');
+    const text = `Hola Blikem! Mi nombre es ${formState.name}. Quisiera solicitar asesoramiento técnico para un proyecto de tipo ${formState.projectType} en etapa ${formState.stage}. Mensaje: ${formState.details || 'Requiero asesoramiento integral'}`;
+    window.open(getWhatsAppUrl(text), '_blank');
   };
 
   return (

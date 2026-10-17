@@ -7,7 +7,7 @@
       "properties": {
         "id": { "type": "string" },
         "name": { "type": "string", "maxLength": 200 },
-        "category": { "type": "string", "maxLength": 50 },
+        "category": { "type": "string", "maxLength": 100 },
         "categoryLabel": { "type": "string", "maxLength": 100 },
         "sku": { "type": "string", "maxLength": 50 },
         "brand": { "type": "string", "maxLength": 100 },
@@ -20,6 +20,11 @@
         "isFeatured": { "type": "boolean" },
         "image": { "type": "string", "maxLength": 500000 },
         "fallbackGradient": { "type": "string", "maxLength": 100 },
+        "specs": {
+          "type": "array",
+          "items": { "type": "object" },
+          "description": "Technical specification list (label and value)"
+        },
         "updatedAt": { "type": "string" }
       },
       "required": ["name", "sku", "category", "priceRetail", "priceWholesale"]
@@ -32,7 +37,8 @@
         "id": { "type": "string" },
         "name": { "type": "string", "maxLength": 100 },
         "description": { "type": "string", "maxLength": 500 },
-        "order": { "type": "number" }
+        "order": { "type": "number" },
+        "updatedAt": { "type": "string" }
       },
       "required": ["name"]
     }

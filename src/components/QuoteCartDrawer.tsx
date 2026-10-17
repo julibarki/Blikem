@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { X, Trash2, Plus, Minus, MessageSquare, ArrowRight, Check, FileDown, Building2 } from 'lucide-react';
+import { X, Trash2, Plus, Minus, MessageSquare, ArrowRight, Check, FileDown, Building2, AlertTriangle, AlertCircle } from 'lucide-react';
 import { CartItem } from '../types';
 import { calculateCartTotals, formatCurrency, generateWhatsAppQuoteMessage, getApplicablePrice } from '../utils/quotation';
+import { getWhatsAppUrl } from '../constants/contact';
 
 interface QuoteCartDrawerProps {
   isOpen: boolean;
@@ -28,21 +29,19 @@ export const QuoteCartDrawer: React.FC<QuoteCartDrawerProps> = ({
   const [customerPhone, setCustomerPhone] = useState('');
   const [projectNotes, setProjectNotes] = useState('');
   const [copiedSummary, setCopiedSummary] = useState(false);
+  const [isConfirmingClear, setIsConfirmingClear] = useState(false);
 
   if (!isOpen) return null;
 
   const totals = calculateCartTotals(items, isWholesale);
 
-  const handleSendWhatsApp = () => {
-    const rawMessage = generateWhatsAppQuoteMessage(
-      customerName,
-      items,
-      totals.subtotal,
-      `${projectNotes ? projectNotes + ' - ' : ''}Contacto: ${customerPhone || 'A coordinar'}`
-    );
-    const encoded = encodeURIComponent(rawMessage);
-    window.open(`https://wa.me/5491155554321?text=${encoded}`, '_blank');
-  };
+  const rawMessage = generateWhatsAppQuoteMessage(
+    customerName,
+    items,
+    totals.subtotal,
+    `${projectNotes ? projectNotes + ' - ' : ''}Contacto: ${customerPhone || 'A coordinar'}`
+  );
+  const whatsappUrl = getWhatsAppUrl(rawMessage);
 
   const handleCopySummary = () => {
     const text = generateWhatsAppQuoteMessage(
@@ -55,6 +54,10 @@ export const QuoteCartDrawer: React.FC<QuoteCartDrawerProps> = ({
     setCopiedSummary(true);
     setTimeout(() => setCopiedSummary(false), 2000);
   };
+
+  const hasAnyStockWarning = items.some(
+    (item) => !item.product.inStock || (item.product.stockQuantity ?? 1) === 0 || item.quantity > (item.product.stockQuantity ?? 9999)
+  );
 
   return (
     <div
@@ -87,7 +90,7 @@ export const QuoteCartDrawer: React.FC<QuoteCartDrawerProps> = ({
               type="button"
               onClick={onClose}
               aria-label="Cerrar presupuesto"
-              className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100"
+              className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
@@ -101,7 +104,7 @@ export const QuoteCartDrawer: React.FC<QuoteCartDrawerProps> = ({
             <button
               type="button"
               onClick={onToggleWholesale}
-              className="text-xs font-bold text-amber-700 hover:text-amber-800 underline flex items-center gap-1"
+              className="text-xs font-bold text-amber-700 hover:text-amber-800 underline flex items-center gap-1 cursor-pointer"
             >
               <Building2 className="w-3.5 h-3.5" />
               <span>{isWholesale ? 'Ver como Minorista' : 'Aplicar Tarifa Mayorista'}</span>
@@ -119,7 +122,7 @@ export const QuoteCartDrawer: React.FC<QuoteCartDrawerProps> = ({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="px-4 py-2 text-xs font-bold text-slate-900 bg-amber-400 rounded-lg hover:bg-amber-500"
+                  className="px-4 py-2 text-xs font-bold text-slate-900 bg-amber-400 rounded-lg hover:bg-amber-500 cursor-pointer"
                 >
                   Explorar Productos
                 </button>
@@ -128,11 +131,20 @@ export const QuoteCartDrawer: React.FC<QuoteCartDrawerProps> = ({
               items.map((item) => {
                 const applicableUnit = getApplicablePrice(item.product, item.quantity, isWholesale);
                 const lineTotal = applicableUnit * item.quantity;
+                const availableStock = typeof item.product.stockQuantity === 'number' ? item.product.stockQuantity : (item.product.inStock ? 10 : 0);
+                const isOutOfStock = !item.product.inStock || availableStock === 0;
+                const isExceedingStock = !isOutOfStock && item.quantity > availableStock;
 
                 return (
                   <div
                     key={item.product.id}
-                    className="p-4 bg-slate-50 rounded-xl border border-slate-200 flex flex-col gap-2.5"
+                    className={`p-4 rounded-xl border flex flex-col gap-2.5 transition-colors ${
+                      isOutOfStock
+                        ? 'bg-rose-50/40 border-rose-200'
+                        : isExceedingStock
+                        ? 'bg-amber-50/40 border-amber-200'
+                        : 'bg-slate-50 border-slate-200'
+                    }`}
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div>
@@ -146,11 +158,24 @@ export const QuoteCartDrawer: React.FC<QuoteCartDrawerProps> = ({
                         type="button"
                         onClick={() => onRemoveItem(item.product.id)}
                         aria-label={`Eliminar ${item.product.name}`}
-                        className="text-slate-400 hover:text-rose-600 p-1"
+                        className="text-slate-400 hover:text-rose-600 p-1 cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </div>
+
+                    {/* Stock Warning Alerts on Line Item */}
+                    {isOutOfStock ? (
+                      <div className="flex items-center gap-1.5 text-[10px] text-rose-700 font-semibold bg-rose-100/70 px-2 py-0.5 rounded">
+                        <AlertCircle className="w-3 h-3 shrink-0" />
+                        <span>Sin stock inmediato en depósito (se cotizará a pedido).</span>
+                      </div>
+                    ) : isExceedingStock ? (
+                      <div className="flex items-center gap-1.5 text-[10px] text-amber-800 font-semibold bg-amber-100/70 px-2 py-0.5 rounded">
+                        <AlertTriangle className="w-3 h-3 shrink-0" />
+                        <span>Cantidad ({item.quantity}) supera el stock físico ({availableStock} un.).</span>
+                      </div>
+                    ) : null}
 
                     <div className="flex items-center justify-between pt-2 border-t border-slate-200/60">
                       {/* Quantity Stepper */}
@@ -159,7 +184,7 @@ export const QuoteCartDrawer: React.FC<QuoteCartDrawerProps> = ({
                           type="button"
                           onClick={() => onUpdateQuantity(item.product.id, item.quantity - 1)}
                           aria-label={`Reducir cantidad de ${item.product.name}`}
-                          className="px-2.5 py-1 text-slate-600 hover:bg-slate-100 rounded-l-lg"
+                          className="px-2.5 py-1 text-slate-600 hover:bg-slate-100 rounded-l-lg cursor-pointer"
                         >
                           <Minus className="w-3 h-3" />
                         </button>
@@ -170,7 +195,7 @@ export const QuoteCartDrawer: React.FC<QuoteCartDrawerProps> = ({
                           type="button"
                           onClick={() => onUpdateQuantity(item.product.id, item.quantity + 1)}
                           aria-label={`Aumentar cantidad de ${item.product.name}`}
-                          className="px-2.5 py-1 text-slate-600 hover:bg-slate-100 rounded-r-lg"
+                          className="px-2.5 py-1 text-slate-600 hover:bg-slate-100 rounded-r-lg cursor-pointer"
                         >
                           <Plus className="w-3 h-3" />
                         </button>
@@ -262,37 +287,68 @@ export const QuoteCartDrawer: React.FC<QuoteCartDrawerProps> = ({
                     {totals.formattedSubtotal}
                   </span>
                 </div>
+
+                {hasAnyStockWarning && (
+                  <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 p-2 rounded-lg mt-1">
+                    ℹ️ Su presupuesto contiene artículos con stock a coordinar. El asesor comercial confirmará plazos y disponibilidad final en la respuesta de WhatsApp.
+                  </p>
+                )}
+
                 <p className="text-[10px] text-slate-400">
                   * Precios sujetos a confirmación de stock y tipo de cambio al momento de emisión de la orden.
                 </p>
               </div>
 
               <div className="space-y-2">
-                <button
-                  type="button"
-                  onClick={handleSendWhatsApp}
-                  className="w-full flex items-center justify-center gap-2 py-3 px-4 text-sm font-bold text-slate-950 bg-amber-400 hover:bg-amber-500 rounded-lg shadow-sm transition-all"
+                {/* Native anchor to open WhatsApp without window.open */}
+                <a
+                  href={whatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full flex items-center justify-center gap-2 py-3 px-4 text-sm font-bold text-slate-950 bg-amber-400 hover:bg-amber-500 rounded-lg shadow-sm transition-all cursor-pointer"
                 >
                   <MessageSquare className="w-4 h-4" />
                   <span>Enviar a WhatsApp para Cotizar</span>
-                </button>
+                </a>
 
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={handleCopySummary}
-                    className="flex-1 py-2 px-3 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-100 transition-colors"
+                    className="flex-1 py-2 px-3 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
                   >
                     {copiedSummary ? '✓ Copiado al portapapeles' : 'Copiar Texto del Pedido'}
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={onClearCart}
-                    className="py-2 px-3 text-xs font-medium text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
-                  >
-                    Vaciar
-                  </button>
+                  {isConfirmingClear ? (
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClearCart();
+                          setIsConfirmingClear(false);
+                        }}
+                        className="py-2 px-2 text-[11px] font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg cursor-pointer"
+                      >
+                        Confirmar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setIsConfirmingClear(false)}
+                        className="py-2 px-2 text-[11px] font-medium text-slate-600 hover:bg-slate-200 rounded-lg cursor-pointer"
+                      >
+                        No
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setIsConfirmingClear(true)}
+                      className="py-2 px-3 text-xs font-medium text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                    >
+                      Vaciar
+                    </button>
+                  )}
                 </div>
               </div>
             </div>

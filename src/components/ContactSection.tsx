@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Phone, Mail, MapPin, Clock, MessageSquare, Send, CheckCircle2 } from 'lucide-react';
+import { WHATSAPP_DISPLAY_PHONE, getWhatsAppUrl } from '../constants/contact';
 
 export const ContactSection: React.FC = () => {
   const [name, setName] = useState('');
@@ -53,7 +54,15 @@ export const ContactSection: React.FC = () => {
                     +54 (11) 4567-8900 / 0810-333-BLIKEM
                   </div>
                   <div className="text-xs text-emerald-600 font-medium mt-0.5">
-                    WhatsApp Ventas: +54 9 11 5555-4321
+                    WhatsApp Ventas:{' '}
+                    <a
+                      href={getWhatsAppUrl('Hola Blikem! Quisiera consultar por materiales eléctricos.')}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="hover:underline font-semibold"
+                    >
+                      {WHATSAPP_DISPLAY_PHONE}
+                    </a>
                   </div>
                 </div>
               </div>
@@ -106,7 +115,7 @@ export const ContactSection: React.FC = () => {
 
             <div className="pt-4 border-t border-slate-100">
               <a
-                href="https://wa.me/5491155554321?text=Hola%20Blikem!%20Quisiera%20consultar%20por%20materiales%20eléctricos."
+                href={getWhatsAppUrl('Hola Blikem! Quisiera consultar por materiales eléctricos.')}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="w-full flex items-center justify-center gap-2 py-3 px-4 text-sm font-bold text-slate-950 bg-amber-400 hover:bg-amber-500 rounded-lg shadow-2xs transition-colors"

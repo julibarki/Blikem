@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Search, X, SlidersHorizontal, Plus, Check, Eye, ShieldAlert, Cpu, Sparkles, Layers, Pencil, AlertCircle } from 'lucide-react';
+import { Search, X, SlidersHorizontal, Plus, Check, Eye, ShieldAlert, Cpu, Sparkles, Layers, AlertCircle } from 'lucide-react';
 import { Product, ProductCategory, CategoryItem } from '../types';
 import { formatCurrency, filterProducts, getApplicablePrice } from '../utils/quotation';
 
@@ -9,7 +9,6 @@ interface ProductCatalogProps {
   isWholesale: boolean;
   onAddToCart: (product: Product, quantity?: number) => void;
   cartItemIds: Set<string>;
-  onEditProduct?: (product: Product) => void;
 }
 
 export const ProductCatalog: React.FC<ProductCatalogProps> = ({
@@ -18,7 +17,6 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({
   isWholesale,
   onAddToCart,
   cartItemIds,
-  onEditProduct,
 }) => {
   const [selectedCategory, setSelectedCategory] = useState<ProductCategory>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -206,34 +204,17 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({
                       )}
                       
                       {isAvailable ? (
-                        <span className="text-[11px] font-semibold text-emerald-800 bg-emerald-50/95 px-2 py-0.5 rounded border border-emerald-200/80 flex items-center gap-1 shadow-2xs">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                        <span className="text-[11px] font-semibold text-emerald-800 bg-emerald-50/95 px-2.5 py-0.5 rounded border border-emerald-200/80 flex items-center gap-1.5 shadow-2xs font-mono-numbers">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                           <span>Stock: {stock} un.</span>
                         </span>
                       ) : (
-                        <span className="text-[11px] font-bold text-rose-800 bg-rose-50/95 px-2 py-0.5 rounded border border-rose-300 flex items-center gap-1 shadow-2xs">
-                          <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
-                          <span>Agotado</span>
+                        <span className="text-[11px] font-semibold text-amber-900 bg-amber-50/95 px-2.5 py-0.5 rounded border border-amber-200/80 flex items-center gap-1.5 shadow-2xs">
+                          <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                          <span>Bajo Pedido</span>
                         </span>
                       )}
                     </div>
-
-                    {/* Admin Direct Edit Shortcut on the Card (Allows editing available or out-of-stock items) */}
-                    {onEditProduct && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onEditProduct(prod);
-                        }}
-                        aria-label={`Editar ${prod.name} en panel de control`}
-                        className="absolute top-3 right-3 px-2 py-1 bg-white/95 hover:bg-amber-400 text-slate-700 hover:text-slate-950 rounded-lg shadow-xs border border-slate-200 transition-colors cursor-pointer flex items-center gap-1 text-[11px] font-bold opacity-80 group-hover:opacity-100 z-10"
-                        title="Editar este producto existente (Disponible o Agotado)"
-                      >
-                        <Pencil className="w-3 h-3 text-amber-600 group-hover:text-slate-950" />
-                        <span>Editar</span>
-                      </button>
-                    )}
 
                     {/* View Details Button */}
                     <button
@@ -386,37 +367,20 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({
                   <div className={`mt-2 p-2.5 rounded-lg border text-xs flex items-center justify-between ${
                     activeModalProduct.inStock && (activeModalProduct.stockQuantity ?? 1) > 0
                       ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-                      : 'bg-rose-50 border-rose-200 text-rose-900'
+                      : 'bg-amber-50 border-amber-200 text-amber-900'
                   }`}>
                     <div className="flex items-center gap-1.5">
                       <span className={`w-2 h-2 rounded-full ${
                         activeModalProduct.inStock && (activeModalProduct.stockQuantity ?? 1) > 0
                           ? 'bg-emerald-500'
-                          : 'bg-rose-500'
+                          : 'bg-amber-500'
                       }`} />
                       <span className="font-semibold">
                         {activeModalProduct.inStock && (activeModalProduct.stockQuantity ?? 1) > 0
-                          ? `Stock: ${activeModalProduct.stockQuantity} un. disponibles`
-                          : 'Actualmente sin stock en depósito'}
+                          ? `Stock en depósito: ${activeModalProduct.stockQuantity} unidades para despacho inmediato`
+                          : 'Disponible bajo pedido / Cotización especial'}
                       </span>
                     </div>
-
-                    {/* Edit this product button right from the modal */}
-                    {onEditProduct && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const p = activeModalProduct;
-                          setActiveModalProduct(null);
-                          onEditProduct(p);
-                        }}
-                        className="px-2 py-0.5 text-[11px] font-bold text-amber-950 bg-amber-400 hover:bg-amber-500 rounded transition-colors cursor-pointer flex items-center gap-1 shadow-2xs"
-                        title="Abrir editor para este producto (Disponible u Agotado)"
-                      >
-                        <Pencil className="w-3 h-3" />
-                        <span>Editar</span>
-                      </button>
-                    )}
                   </div>
 
                   <div className="mt-3 text-2xl font-black text-slate-900 font-mono-numbers">

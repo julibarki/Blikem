@@ -21,15 +21,15 @@ export const WholesaleBenefits: React.FC<WholesaleBenefitsProps> = ({
 
           <div className="max-w-3xl relative z-10">
             <div className="text-xs font-semibold tracking-wider uppercase text-amber-400 mb-3">
-              Canal B2B & Obras
+              Fábrica Directa · Venta Exclusiva B2B
             </div>
 
             <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-tight mb-6">
-              Distribución Mayorista para Electricistas, Constructoras e Industrias
+              Provisión Directa para Locales de Iluminación, Electricidad y Grandes Obras
             </h2>
 
             <p className="text-base text-slate-300 leading-relaxed mb-10">
-              En Blikem entendemos los plazos de obra y la necesidad de contar con stock garantizado al mejor costo por volumen. Proveemos listas de precios especiales, remitos directos a pie de obra y un asesor comercial exclusivo para su cuenta.
+              En Blikem somos fabricantes directos. Abastecemos de forma exclusiva a comercios del gremio, arquitectos, instaladores y proyectos de mediana y gran envergadura. Cotizaciones técnicas inmediatas por WhatsApp o correo electrónico, logística directa y certificación IRAM de fábrica.
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-10">
@@ -38,9 +38,9 @@ export const WholesaleBenefits: React.FC<WholesaleBenefitsProps> = ({
                   <Percent className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-white">Descuentos Progresivos por Bulto</h3>
+                  <h3 className="text-sm font-bold text-white">Escala Directa de Fábrica</h3>
                   <p className="text-xs text-slate-400 mt-1">
-                    Precios diferenciales en bobinas de cable, cajas cerradas de térmicas DIN, bastidores y paneles LED.
+                    Condiciones comerciales sin intermediarios para locales de electricidad, iluminación y cómputos de obra.
                   </p>
                 </div>
               </div>
@@ -50,9 +50,9 @@ export const WholesaleBenefits: React.FC<WholesaleBenefitsProps> = ({
                   <FileCheck className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-white">Facturación A y Certificados de Calidad</h3>
+                  <h3 className="text-sm font-bold text-white">Facturación A y Certificaciones IRAM</h3>
                   <p className="text-xs text-slate-400 mt-1">
-                    Emisión inmediata de Factura A, certificados de fabricación IRAM y hojas de datos para inspección de obra.
+                    Emisión de Factura A, ensayos de laboratorio, fichas técnicas y protocolos de seguridad para inspecciones.
                   </p>
                 </div>
               </div>
@@ -64,7 +64,7 @@ export const WholesaleBenefits: React.FC<WholesaleBenefitsProps> = ({
                 <div>
                   <h3 className="text-sm font-bold text-white">Logística & Despacho a Pie de Obra</h3>
                   <p className="text-xs text-slate-400 mt-1">
-                    Entregas programadas en el AMBA y coordinación directa con transportes y expresos a todo el país.
+                    Entregas programadas en obra o coordinación directa con expresos a depósitos de todo el país.
                   </p>
                 </div>
               </div>
@@ -74,9 +74,9 @@ export const WholesaleBenefits: React.FC<WholesaleBenefitsProps> = ({
                   <Building2 className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-white">Cuenta Corriente para Profesionales</h3>
+                  <h3 className="text-sm font-bold text-white">Canal Exclusivo para Comercios</h3>
                   <p className="text-xs text-slate-400 mt-1">
-                    Líneas de crédito a 30 días para constructoras y matriculados calificados según historial comercial.
+                    Atención dedicada para locales comerciales del rubro con reposición continua y soporte de ingeniería.
                   </p>
                 </div>
               </div>
@@ -86,20 +86,20 @@ export const WholesaleBenefits: React.FC<WholesaleBenefitsProps> = ({
               <button
                 type="button"
                 onClick={onEnableWholesale}
-                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 text-sm font-bold text-slate-950 bg-amber-400 hover:bg-amber-300 rounded-lg shadow-md transition-all"
+                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 text-sm font-bold text-slate-950 bg-amber-400 hover:bg-amber-300 rounded-lg shadow-md transition-all cursor-pointer"
               >
-                <span>Activar Lista Mayorista en Catálogo</span>
+                <span>Explorar Catálogo de Fabricación</span>
                 <ArrowUpRight className="w-4 h-4" />
               </button>
 
               <a
-                href={getWhatsAppUrl('Hola Blikem! Quisiera abrir cuenta mayorista y solicitar la lista de precios gremio.')}
+                href={getWhatsAppUrl('Hola Blikem Fábrica! Quisiera consultar condiciones de provisión para mi comercio / obra.')}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 text-sm font-semibold text-white bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg transition-colors"
+                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 text-sm font-semibold text-white bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg transition-colors cursor-pointer"
               >
                 <Phone className="w-4 h-4 text-amber-400" />
-                <span>Hablar con Ejecutivo Mayorista</span>
+                <span>Conversar por WhatsApp con Fábrica</span>
               </a>
             </div>
           </div>

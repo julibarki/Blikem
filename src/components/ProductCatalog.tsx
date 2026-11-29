@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
-import { Search, X, SlidersHorizontal, Plus, Check, Eye, ShieldAlert, Cpu, Sparkles, Layers, AlertCircle } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Search, X, Plus, Minus, Check, Eye, ShieldAlert, Cpu } from 'lucide-react';
 import { Product, ProductCategory, CategoryItem } from '../types';
-import { formatCurrency, filterProducts, getApplicablePrice } from '../utils/quotation';
+import { filterProducts } from '../utils/quotation';
 
 interface ProductCatalogProps {
   products: Product[];
@@ -24,6 +24,22 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({
   const [activeModalProduct, setActiveModalProduct] = useState<Product | null>(null);
   const [modalQuantity, setModalQuantity] = useState(1);
   const [copiedSku, setCopiedSku] = useState<string | null>(null);
+  const [cardQuantities, setCardQuantities] = useState<Record<string, number>>({});
+
+  // Sync card quantities when switching mode
+  useEffect(() => {
+    setCardQuantities({});
+  }, [isWholesale]);
+
+  // Close product detail modal on Escape key
+  useEffect(() => {
+    if (!activeModalProduct) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setActiveModalProduct(null);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [activeModalProduct]);
 
   const filterTabs: { id: string; label: string }[] = [
     { id: 'all', label: 'Todos los Productos' },
@@ -32,9 +48,23 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({
 
   const filteredProducts = filterProducts(products, searchQuery, selectedCategory, sortBy);
 
+  const getProductQty = (prod: Product): number => {
+    if (typeof cardQuantities[prod.id] === 'number' && cardQuantities[prod.id] >= 1) {
+      return cardQuantities[prod.id];
+    }
+    return prod.minWholesaleQty && prod.minWholesaleQty > 0 ? prod.minWholesaleQty : 1;
+  };
+
+  const setProductQty = (productId: string, qty: number) => {
+    setCardQuantities((prev) => ({
+      ...prev,
+      [productId]: Math.max(1, qty || 1),
+    }));
+  };
+
   const handleOpenDetail = (prod: Product) => {
     setActiveModalProduct(prod);
-    setModalQuantity(1);
+    setModalQuantity(getProductQty(prod));
   };
 
   const handleCopySku = (sku: string) => {
@@ -51,20 +81,19 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
           <div>
             <div className="text-xs font-semibold tracking-wider uppercase text-amber-600 mb-2">
-              Catálogo Oficial Blikem
+              Línea de Fabricación Blikem
             </div>
             <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
-              Insumos Eléctricos e Iluminación
+              Catálogo Oficial de Materiales e Iluminación
             </h2>
             <p className="text-sm sm:text-base text-slate-600 mt-2 max-w-2xl">
-              Equipamiento homologado para instalaciones residenciales, comerciales e industriales. Precios transparentes con escalas mayoristas para profesionales.
+              Fabricación directa de insumos eléctricos homologados. Provisión exclusiva para locales del gremio, arquitectos, empresas constructoras y obras de mediana y gran escala.
             </p>
           </div>
 
           <div className="flex items-center gap-3">
-            <span className="text-xs text-slate-500 font-medium">Lista de precios:</span>
-            <div className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-800 shadow-2xs">
-              {isWholesale ? 'Precios Mayoristas (Escala B2B)' : 'Precios Minoristas (PVP)'}
+            <div className="px-3 py-1.5 rounded-lg bg-amber-400/20 border border-amber-400/40 text-xs font-bold text-slate-900 shadow-2xs">
+              Venta Exclusiva a Locales y Proyectos
             </div>
           </div>
         </div>
@@ -92,7 +121,7 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({
                   type="button"
                   onClick={() => setSearchQuery('')}
                   aria-label="Limpiar búsqueda"
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -108,11 +137,9 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({
                 id="sort-select"
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as any)}
-                className="px-3 py-2 text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500"
+                className="px-3 py-2 text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 cursor-pointer"
               >
                 <option value="featured">Destacados de Fábrica</option>
-                <option value="price-asc">Menor Precio</option>
-                <option value="price-desc">Mayor Precio</option>
                 <option value="name">Alfabético (A - Z)</option>
               </select>
             </div>
@@ -167,70 +194,63 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
             {filteredProducts.map((prod) => {
-              const currentPrice = getApplicablePrice(prod, 1, isWholesale);
+              const currentQty = getProductQty(prod);
               const isAdded = cartItemIds.has(prod.id);
-              const stock = typeof prod.stockQuantity === 'number' ? prod.stockQuantity : (prod.inStock ? 10 : 0);
-              const isAvailable = prod.inStock && stock > 0;
 
               return (
                 <div
                   key={prod.id}
-                  className="bg-white rounded-xl border border-slate-200 overflow-hidden flex flex-col transition-all duration-200 hover:-translate-y-1 hover:shadow-md group relative"
+                  className="bg-white rounded-xl border border-slate-200 overflow-hidden flex flex-col justify-between transition-all duration-200 hover:-translate-y-1 hover:shadow-md group relative"
                 >
-                  {/* Product Visual Container (Zero-Broken-Image Policy with Fallback) */}
-                  <div className="relative aspect-[4/3] bg-slate-100 overflow-hidden flex items-center justify-center p-4">
-                    {prod.image ? (
-                      <img
-                        src={prod.image}
-                        alt={prod.name}
-                        referrerPolicy="no-referrer"
-                        className="w-full h-full object-contain mix-blend-multiply group-hover:scale-105 transition-transform duration-300"
-                      />
-                    ) : (
-                      /* Styled Fallback Container */
-                      <div className={`w-full h-full rounded-lg bg-gradient-to-br ${prod.fallbackGradient} flex flex-col items-center justify-center p-6 text-center border border-slate-200/60`}>
-                        <Cpu className="w-12 h-12 text-slate-400/80 mb-2" />
-                        <span className="text-xs font-bold text-slate-600 uppercase tracking-wider">{prod.categoryLabel}</span>
-                        <span className="text-[11px] text-slate-400 font-mono mt-1">{prod.sku}</span>
-                      </div>
-                    )}
-
-                    {/* Stock and Featured Badges */}
-                    <div className="absolute top-3 left-3 flex items-center gap-1.5 flex-wrap">
-                      {prod.isFeatured && (
-                        <span className="px-2 py-0.5 text-[10px] font-bold tracking-wider uppercase text-amber-900 bg-amber-400/90 rounded shadow-xs">
-                          Destacado
-                        </span>
-                      )}
-                      
-                      {isAvailable ? (
-                        <span className="text-[11px] font-semibold text-emerald-800 bg-emerald-50/95 px-2.5 py-0.5 rounded border border-emerald-200/80 flex items-center gap-1.5 shadow-2xs font-mono-numbers">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                          <span>Stock: {stock} un.</span>
-                        </span>
+                  {/* Top section: visual + info */}
+                  <div>
+                    {/* Product Visual Container (Zero-Broken-Image Policy with Fallback) */}
+                    <div className="relative aspect-[4/3] bg-slate-100 overflow-hidden flex items-center justify-center p-4">
+                      {prod.image ? (
+                        <img
+                          src={prod.image}
+                          alt={prod.name}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-contain mix-blend-multiply group-hover:scale-105 transition-transform duration-300"
+                        />
                       ) : (
-                        <span className="text-[11px] font-semibold text-amber-900 bg-amber-50/95 px-2.5 py-0.5 rounded border border-amber-200/80 flex items-center gap-1.5 shadow-2xs">
-                          <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                          <span>Bajo Pedido</span>
-                        </span>
+                        /* Styled Fallback Container */
+                        <div className={`w-full h-full rounded-lg bg-gradient-to-br ${prod.fallbackGradient} flex flex-col items-center justify-center p-6 text-center border border-slate-200/60`}>
+                          <Cpu className="w-12 h-12 text-slate-400/80 mb-2" />
+                          <span className="text-xs font-bold text-slate-600 uppercase tracking-wider">{prod.categoryLabel}</span>
+                          <span className="text-[11px] text-slate-400 font-mono mt-1">{prod.sku}</span>
+                        </div>
                       )}
+
+                      {/* Factory Supply Badge */}
+                      <div className="absolute top-3 left-3 flex items-center gap-1.5 flex-wrap">
+                        {prod.isFeatured && (
+                          <span className="px-2 py-0.5 text-[10px] font-bold tracking-wider uppercase text-amber-900 bg-amber-400/90 rounded shadow-xs">
+                            Línea Destacada
+                          </span>
+                        )}
+                        
+                        <span className="text-[11px] font-semibold text-slate-800 bg-white/95 px-2.5 py-0.5 rounded border border-slate-200/90 flex items-center gap-1.5 shadow-2xs font-mono-numbers">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                          <span>Fabricación Directa</span>
+                        </span>
+                      </div>
+
+                      {/* View Details Button */}
+                      <button
+                        type="button"
+                        onClick={() => handleOpenDetail(prod)}
+                        aria-label={`Ver ficha técnica de ${prod.name}`}
+                        className="absolute bottom-3 right-3 p-2 bg-white/90 hover:bg-white text-slate-700 hover:text-slate-900 rounded-lg shadow-sm border border-slate-200 transition-colors opacity-90 group-hover:opacity-100 cursor-pointer"
+                        title="Ver especificaciones técnicas completas"
+                      >
+                        <Eye className="w-4 h-4" />
+                      </button>
                     </div>
 
-                    {/* View Details Button */}
-                    <button
-                      type="button"
-                      onClick={() => handleOpenDetail(prod)}
-                      aria-label={`Ver detalles de ${prod.name}`}
-                      className="absolute bottom-3 right-3 p-2 bg-white/90 hover:bg-white text-slate-700 hover:text-slate-900 rounded-lg shadow-sm border border-slate-200 transition-colors opacity-90 group-hover:opacity-100 cursor-pointer"
-                    >
-                      <Eye className="w-4 h-4" />
-                    </button>
-                  </div>
-
-                  {/* Product Info */}
-                  <div className="p-5 flex-1 flex flex-col justify-between">
-                    <div>
-                      {/* Clean Unboxed Metadata with Typographic Separator */}
+                    {/* Product Info */}
+                    <div className="p-5 pb-0">
+                      {/* Clean Metadata */}
                       <div className="flex items-center gap-2 text-xs text-slate-500 mb-1.5">
                         <span className="font-semibold text-amber-700">{prod.brand}</span>
                         <span aria-hidden="true">·</span>
@@ -245,63 +265,77 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({
                         {prod.description}
                       </p>
 
-                      {/* Technical Specs Snapshot */}
-                      <div className="mt-3 pt-3 border-t border-slate-100 grid grid-cols-2 gap-2 text-[11px] text-slate-600">
-                        {prod.specs.slice(0, 2).map((s, idx) => (
-                          <div key={idx} className="truncate">
-                            <span className="text-slate-400">{s.label}: </span>
-                            <span className="font-medium text-slate-800">{s.value}</span>
-                          </div>
-                        ))}
+                      {/* Technical Specs Snapshot (Minimalist Pills) */}
+                      <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                        {prod.specs.slice(0, 2).map((s, idx) => {
+                          const shortVal = s.value.split('(')[0].split('|')[0].trim();
+                          return (
+                            <span
+                              key={idx}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100/80 text-[11px] text-slate-600"
+                            >
+                              <span className="text-slate-400">{s.label.split('/')[0].trim()}:</span>
+                              <span className="font-semibold text-slate-800">{shortVal}</span>
+                            </span>
+                          );
+                        })}
                       </div>
                     </div>
+                  </div>
 
-                    {/* Price and Cart CTA */}
-                    <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between gap-3">
-                      <div>
-                        <div className="text-[11px] text-slate-400 uppercase font-medium">
-                          {isWholesale ? 'Precio Mayorista' : 'Precio Unitario'}
-                        </div>
-                        <div className="text-lg font-extrabold text-slate-950 font-mono-numbers">
-                          {formatCurrency(currentPrice)}
-                        </div>
-                        {isWholesale ? (
-                          <div className="text-[10px] text-emerald-600 font-medium">
-                            Ahorrás {formatCurrency(prod.priceRetail - prod.priceWholesale)} por unidad
-                          </div>
-                        ) : (
-                          <div className="text-[10px] text-slate-400">
-                            Mayorista desde {prod.minWholesaleQty} un.
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="flex items-center gap-2">
+                  {/* Minimalist Action Bar: Stepper + Add to Quote */}
+                  <div className="p-5 pt-4 mt-auto">
+                    <div className="pt-3 border-t border-slate-100 flex items-center gap-2">
+                      <div className="flex items-center border border-slate-200 rounded-lg bg-slate-50/60 overflow-hidden shrink-0">
                         <button
                           type="button"
-                          onClick={() => onAddToCart(prod)}
-                          aria-label={`Agregar ${prod.name} al presupuesto`}
-                          className={`flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-lg transition-all shrink-0 cursor-pointer ${
-                            isAdded
-                              ? 'bg-emerald-600 text-white'
-                              : isAvailable
-                              ? 'bg-slate-900 text-white hover:bg-slate-800 shadow-xs'
-                              : 'bg-amber-500 text-slate-950 hover:bg-amber-600 shadow-xs'
-                          }`}
+                          onClick={() => setProductQty(prod.id, currentQty - 1)}
+                          disabled={currentQty <= 1}
+                          aria-label={`Restar unidad a ${prod.name}`}
+                          className="px-2.5 py-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 disabled:opacity-30 transition-colors cursor-pointer"
                         >
-                          {isAdded ? (
-                            <>
-                              <Check className="w-3.5 h-3.5" />
-                              <span>Agregado</span>
-                            </>
-                          ) : (
-                            <>
-                              <Plus className="w-3.5 h-3.5" />
-                              <span>{isAvailable ? 'Presupuestar' : 'Consultar Stock'}</span>
-                            </>
-                          )}
+                          <Minus className="w-3 h-3" />
+                        </button>
+                        <input
+                          type="number"
+                          min="1"
+                          value={currentQty}
+                          onChange={(e) => setProductQty(prod.id, parseInt(e.target.value) || 1)}
+                          className="w-10 text-center text-xs font-bold text-slate-900 bg-transparent font-mono-numbers focus:outline-none"
+                          aria-label="Cantidad a presupuestar"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setProductQty(prod.id, currentQty + 1)}
+                          aria-label={`Sumar unidad a ${prod.name}`}
+                          className="px-2.5 py-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+                        >
+                          <Plus className="w-3 h-3" />
                         </button>
                       </div>
+
+                      <button
+                        type="button"
+                        onClick={() => onAddToCart(prod, currentQty)}
+                        aria-label={`Agregar ${currentQty} de ${prod.name} al presupuesto`}
+                        className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 text-xs font-semibold rounded-lg transition-all shrink-0 cursor-pointer ${
+                          isAdded
+                            ? 'bg-emerald-600 text-white'
+                            : 'bg-slate-900 text-white hover:bg-slate-800'
+                        }`}
+                      >
+                        {isAdded ? (
+                          <>
+                            <Check className="w-3.5 h-3.5" />
+                            <span>Agregado ({currentQty})</span>
+                          </>
+                        ) : (
+                          <>
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>Cotizar</span>
+                          </>
+                        )}
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -317,8 +351,12 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({
             role="dialog"
             aria-modal="true"
             aria-labelledby="modal-prod-title"
+            onClick={() => setActiveModalProduct(null)}
           >
-            <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto border border-slate-200 shadow-xl p-6 sm:p-8 relative">
+            <div
+              className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto border border-slate-200 shadow-xl p-6 sm:p-8 relative"
+              onClick={(e) => e.stopPropagation()}
+            >
               <button
                 type="button"
                 onClick={() => setActiveModalProduct(null)}
@@ -363,31 +401,9 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({
                     {activeModalProduct.name}
                   </h3>
 
-                  {/* Stock Availability Callout in Modal */}
-                  <div className={`mt-2 p-2.5 rounded-lg border text-xs flex items-center justify-between ${
-                    activeModalProduct.inStock && (activeModalProduct.stockQuantity ?? 1) > 0
-                      ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-                      : 'bg-amber-50 border-amber-200 text-amber-900'
-                  }`}>
-                    <div className="flex items-center gap-1.5">
-                      <span className={`w-2 h-2 rounded-full ${
-                        activeModalProduct.inStock && (activeModalProduct.stockQuantity ?? 1) > 0
-                          ? 'bg-emerald-500'
-                          : 'bg-amber-500'
-                      }`} />
-                      <span className="font-semibold">
-                        {activeModalProduct.inStock && (activeModalProduct.stockQuantity ?? 1) > 0
-                          ? `Stock en depósito: ${activeModalProduct.stockQuantity} unidades para despacho inmediato`
-                          : 'Disponible bajo pedido / Cotización especial'}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="mt-3 text-2xl font-black text-slate-900 font-mono-numbers">
-                    {formatCurrency(getApplicablePrice(activeModalProduct, modalQuantity, isWholesale))}
-                  </div>
-                  <div className="text-xs text-slate-500 mt-0.5">
-                    Minorista: {formatCurrency(activeModalProduct.priceRetail)} · Mayorista (≥ {activeModalProduct.minWholesaleQty} un): {formatCurrency(activeModalProduct.priceWholesale)}
+                  <div className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 text-[11px] font-semibold text-slate-700">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                    <span>Directo de Fábrica · Cotización por Volumen</span>
                   </div>
 
                   <p className="text-xs text-slate-600 mt-3 leading-relaxed">
@@ -423,9 +439,7 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({
                       }}
                       className="flex-1 py-2.5 px-4 text-xs font-bold text-slate-950 bg-amber-400 hover:bg-amber-500 rounded-lg shadow-xs transition-colors cursor-pointer"
                     >
-                      {activeModalProduct.inStock && (activeModalProduct.stockQuantity ?? 1) > 0
-                        ? `Agregar ${modalQuantity} al Presupuesto`
-                        : `Presupuestar ${modalQuantity} (Bajo Pedido)`}
+                      Agregar {modalQuantity} un. al Presupuesto de Obra
                     </button>
                   </div>
                 </div>

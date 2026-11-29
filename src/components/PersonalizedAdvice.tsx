@@ -1,18 +1,23 @@
 import React, { useState } from 'react';
-import { Lightbulb, Wrench, CheckCircle2, MessageSquare, Send, Clock, FileText, UserCheck } from 'lucide-react';
-import { ProjectAdviceForm } from '../types';
+import { Lightbulb, Wrench, CheckCircle2, MessageSquare, Mail, Send, Clock, FileText, UserCheck } from 'lucide-react';
+import { ProjectAdviceForm, Product } from '../types';
 import { getWhatsAppUrl } from '../constants/contact';
 
-export const PersonalizedAdvice: React.FC = () => {
+interface PersonalizedAdviceProps {
+  products?: Product[];
+  onAddToCart?: (product: Product, quantity?: number) => void;
+  isWholesale?: boolean;
+}
+
+export const PersonalizedAdvice: React.FC<PersonalizedAdviceProps> = () => {
   const [formState, setFormState] = useState<ProjectAdviceForm>({
     name: '',
     company: '',
     email: '',
     phone: '',
-    projectType: 'residencial',
+    projectType: 'comercial',
     stage: 'en_obra',
     details: '',
-    needsLuminaryCalculation: true,
   });
 
   const [submitted, setSubmitted] = useState(false);
@@ -24,7 +29,7 @@ export const PersonalizedAdvice: React.FC = () => {
     setTimeout(() => {
       setLoading(false);
       setSubmitted(true);
-    }, 600);
+    }, 500);
   };
 
   const handleReset = () => {
@@ -34,17 +39,21 @@ export const PersonalizedAdvice: React.FC = () => {
       company: '',
       email: '',
       phone: '',
-      projectType: 'residencial',
+      projectType: 'comercial',
       stage: 'en_obra',
       details: '',
-      needsLuminaryCalculation: true,
     });
   };
 
-  const handleWhatsAppRedirect = () => {
-    const text = `Hola Blikem! Mi nombre es ${formState.name}. Quisiera solicitar asesoramiento técnico para un proyecto de tipo ${formState.projectType} en etapa ${formState.stage}. Mensaje: ${formState.details || 'Requiero asesoramiento integral'}`;
-    window.open(getWhatsAppUrl(text), '_blank');
-  };
+  const whatsappAdviceUrl = getWhatsAppUrl(
+    `Hola Blikem Fábrica! Mi nombre es ${formState.name}${formState.company ? ` (${formState.company})` : ''}. Quisiera solicitar asesoramiento técnico para un proyecto de tipo ${formState.projectType} en etapa ${formState.stage}. Detalle: ${formState.details || 'Requiero asesoramiento integral de obra'}`
+  );
+
+  const mailtoAdviceUrl = `mailto:proyectos@blikem.com.ar?subject=${encodeURIComponent(
+    `Ingeniería y Cómputo de Obra - ${formState.company || formState.name}`
+  )}&body=${encodeURIComponent(
+    `Nombre: ${formState.name}\nEmpresa / Local: ${formState.company || '-'}\nEmail: ${formState.email}\nTeléfono: ${formState.phone}\nTipo de Proyecto: ${formState.projectType}\nEtapa: ${formState.stage}\n\nDetalle del requerimiento:\n${formState.details}`
+  )}`;
 
   return (
     <section id="asesoramiento" className="py-20 bg-white border-b border-slate-200">
@@ -54,7 +63,7 @@ export const PersonalizedAdvice: React.FC = () => {
           {/* Left Column: Context & Technical Value */}
           <div className="lg:col-span-5 space-y-6">
             <div className="text-xs font-semibold tracking-wider uppercase text-amber-600">
-              Servicio de Ingeniería & Asesoría
+              Servicio de Ingeniería & Asesoría de Fábrica
             </div>
 
             <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight leading-tight">
@@ -68,12 +77,12 @@ export const PersonalizedAdvice: React.FC = () => {
               </p>
               <div className="mt-3 flex items-center gap-2 text-xs font-bold text-amber-800">
                 <UserCheck className="w-4 h-4 text-amber-600" />
-                <span>Equipo Técnico Blikem</span>
+                <span>Equipo Técnico Blikem Fábrica</span>
               </div>
             </div>
 
             <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-              Sabemos que cada obra y cada instalación requiere especificaciones exactas. No solo despachamos materiales: nuestro equipo analiza sus planos, calcula caídas de tensión, dimensiona protecciones y selecciona las luminarias con mejor rendimiento lumínico para su espacio.
+              Sabemos que cada obra y cada abastecimiento comercial requiere especificaciones exactas. Nuestro equipo técnico analiza sus planos, dimensiona protecciones y selecciona las luminarias con mejor rendimiento lumínico para proyectos de mediano y gran alcance.
             </p>
 
             <div className="space-y-4 pt-2">
@@ -84,7 +93,7 @@ export const PersonalizedAdvice: React.FC = () => {
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">Estudio y Cálculo Lumínico</h3>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Determinación de niveles de lux requeridos, temperatura de color (3000K, 4000K, 6500K) y distribución de haces para oficinas, locales y áreas industriales.
+                    Determinación de niveles de lux requeridos, temperatura de color (3000K, 4000K, 6500K) y distribución de haces para oficinas, locales y naves industriales.
                   </p>
                 </div>
               </div>
@@ -94,9 +103,9 @@ export const PersonalizedAdvice: React.FC = () => {
                   <Wrench className="w-4 h-4 text-amber-500" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">Dimensionamiento de Tableros</h3>
+                  <h3 className="text-sm font-bold text-slate-900">Selección Técnica de Luminarias</h3>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Selección adecuada de llaves termomagnéticas, disyuntores diferenciales y protectores de sobretensión según la carga simultánea y normativas IRAM.
+                    Asesoramiento en paneles LED de embutir o sobreponer (Sistema 2 en 1, 60x60 y 120x30), marcos de aluminio y proyectores exteriores IP65.
                   </p>
                 </div>
               </div>
@@ -106,9 +115,9 @@ export const PersonalizedAdvice: React.FC = () => {
                   <FileText className="w-4 h-4 text-amber-500" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">Cómputo Directo de Materiales</h3>
+                  <h3 className="text-sm font-bold text-slate-900">Cómputo Directo de Fábrica</h3>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Envíenos su cómputo o plano de obra y cotizamos lista completa de conductores, caños, módulos y accesorios en menos de 2 horas hábiles.
+                    Envíenos su cómputo o plano de obra y cotizamos provisión mayorista completa de paneles, marcos y reflectores LED.
                   </p>
                 </div>
               </div>
@@ -122,26 +131,34 @@ export const PersonalizedAdvice: React.FC = () => {
                 <div className="w-14 h-14 mx-auto rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center">
                   <CheckCircle2 className="w-8 h-8" />
                 </div>
-                <h3 className="text-2xl font-bold text-slate-900">¡Consulta de Asesoramiento Recibida!</h3>
+                <h3 className="text-2xl font-bold text-slate-900">¡Solicitud Técnica Preparada!</h3>
                 <p className="text-sm text-slate-600 max-w-md mx-auto">
-                  Gracias <strong>{formState.name}</strong>. Un especialista técnico de Blikem revisará su solicitud para el proyecto de tipo <em>{formState.projectType}</em> y se comunicará a la brevedad.
+                  Gracias <strong>{formState.name}</strong>. Envíe ahora su requerimiento del proyecto <em>{formState.projectType}</em> por su canal directo preferido:
                 </p>
 
-                <div className="pt-4 flex flex-col sm:flex-row items-center justify-center gap-3">
-                  <button
-                    type="button"
-                    onClick={handleWhatsAppRedirect}
+                <div className="pt-4 flex flex-col sm:flex-row items-center justify-center gap-3 flex-wrap">
+                  <a
+                    href={whatsappAdviceUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
                     className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-bold text-slate-950 bg-amber-400 hover:bg-amber-500 rounded-lg shadow-sm transition-colors"
                   >
                     <MessageSquare className="w-4 h-4" />
-                    <span>Continuar por WhatsApp Ahora</span>
-                  </button>
+                    <span>Enviar por WhatsApp</span>
+                  </a>
+                  <a
+                    href={mailtoAdviceUrl}
+                    className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-bold text-white bg-slate-900 hover:bg-slate-800 rounded-lg shadow-sm transition-colors"
+                  >
+                    <Mail className="w-4 h-4" />
+                    <span>Enviar por Email</span>
+                  </a>
                   <button
                     type="button"
                     onClick={handleReset}
-                    className="inline-flex items-center justify-center px-4 py-2.5 text-sm font-medium text-slate-700 hover:text-slate-900 hover:bg-slate-200 rounded-lg transition-colors"
+                    className="inline-flex items-center justify-center px-4 py-2.5 text-sm font-medium text-slate-700 hover:text-slate-900 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer"
                   >
-                    Enviar otra consulta
+                    Nueva solicitud
                   </button>
                 </div>
               </div>
@@ -280,21 +297,6 @@ export const PersonalizedAdvice: React.FC = () => {
                     onChange={(e) => setFormState({ ...formState, details: e.target.value })}
                     className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500"
                   />
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    id="advice-calculation"
-                    checked={formState.needsLuminaryCalculation}
-                    onChange={(e) =>
-                      setFormState({ ...formState, needsLuminaryCalculation: e.target.checked })
-                    }
-                    className="w-4 h-4 text-amber-500 rounded border-slate-300 focus:ring-amber-500"
-                  />
-                  <label htmlFor="advice-calculation" className="text-xs text-slate-700 font-medium cursor-pointer">
-                    Solicitar cálculo y propuesta lumínica por computadora (simulación de lux)
-                  </label>
                 </div>
 
                 <button

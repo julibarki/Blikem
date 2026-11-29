@@ -146,6 +146,7 @@ export async function saveProductToFirestore(product: Product): Promise<void> {
       inStock: Boolean(product.inStock),
       stockQuantity: Math.max(0, Number(product.stockQuantity) || 0),
       isFeatured: Boolean(product.isFeatured),
+      isVisible: product.isVisible !== false,
       image: product.image || '',
       fallbackGradient: product.fallbackGradient || 'from-slate-500/10 to-zinc-500/10',
       specs: Array.isArray(product.specs) ? product.specs : [],
@@ -171,6 +172,20 @@ export async function seedProductsIfEmpty(defaults: Product[]): Promise<Product[
   try {
     const existing = await fetchProductsFromFirestore();
     if (existing && existing.length > 0) {
+      // Ensure new flyer catalog products are synced if missing
+      const hasNewCatalog = existing.some((p) => p.sku === 'BLK-PANEL-6060');
+      if (!hasNewCatalog) {
+        for (const prod of defaults) {
+          if (!existing.some((e) => e.id === prod.id || e.sku === prod.sku)) {
+            try {
+              await saveProductToFirestore(prod);
+              existing.push(prod);
+            } catch {
+              // ignore
+            }
+          }
+        }
+      }
       return existing;
     }
     // Seed initial products to Firestore
@@ -248,6 +263,20 @@ export async function seedCategoriesIfEmpty(defaults: CategoryItem[]): Promise<C
   try {
     const existing = await fetchCategoriesFromFirestore();
     if (existing && existing.length > 0) {
+      // Ensure reflectores and marcos categories exist
+      const hasReflectores = existing.some((c) => c.id === 'reflectores');
+      if (!hasReflectores) {
+        for (const cat of defaults) {
+          if (!existing.some((e) => e.id === cat.id)) {
+            try {
+              await saveCategoryToFirestore(cat);
+              existing.push(cat);
+            } catch {
+              // ignore
+            }
+          }
+        }
+      }
       return existing;
     }
     for (const cat of defaults) {

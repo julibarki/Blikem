@@ -5,9 +5,9 @@ export interface CalculableProduct {
   name: string;
   sku: string;
   category?: string;
-  priceRetail: number;
-  priceWholesale: number;
-  minWholesaleQty: number;
+  priceRetail?: number;
+  priceWholesale?: number;
+  minWholesaleQty?: number;
 }
 
 export interface CalculableCartItem {
@@ -20,18 +20,27 @@ export function formatCurrency(amount: number): string {
     style: 'currency',
     currency: 'ARS',
     maximumFractionDigits: 0,
-  }).format(amount);
+  }).format(amount || 0);
 }
 
 export function getApplicablePrice(
   product: CalculableProduct,
   quantity: number,
-  forcedWholesale: boolean = false
+  _forcedWholesale: boolean = false
 ): number {
-  if (forcedWholesale || quantity >= product.minWholesaleQty) {
-    return product.priceWholesale;
+  const safeQty = Math.max(1, quantity || 1);
+  const minQty = product.minWholesaleQty ?? 1;
+  if (safeQty >= minQty) {
+    return product.priceWholesale ?? product.priceRetail ?? 0;
   }
-  return product.priceRetail;
+  return product.priceRetail ?? 0;
+}
+
+export function qualifiesForWholesale(
+  product: CalculableProduct,
+  quantity: number
+): boolean {
+  return Math.max(1, quantity || 1) >= (product.minWholesaleQty ?? 1);
 }
 
 export function calculateItemTotal(
@@ -40,7 +49,7 @@ export function calculateItemTotal(
   forcedWholesale: boolean = false
 ): number {
   const unitPrice = getApplicablePrice(product, quantity, forcedWholesale);
-  return unitPrice * Math.max(1, quantity);
+  return unitPrice * Math.max(1, quantity || 1);
 }
 
 export function calculateCartTotals(
@@ -52,10 +61,10 @@ export function calculateCartTotals(
   let totalSavings = 0;
 
   for (const item of items) {
-    const qty = Math.max(1, item.quantity);
+    const qty = Math.max(1, item.quantity || 1);
     const applicableUnitPrice = getApplicablePrice(item.product, qty, forcedWholesale);
     const lineTotal = applicableUnitPrice * qty;
-    const standardLineTotal = item.product.priceRetail * qty;
+    const standardLineTotal = (item.product.priceRetail ?? 0) * qty;
 
     subtotal += lineTotal;
     totalItemsCount += qty;
@@ -71,7 +80,7 @@ export function calculateCartTotals(
   };
 }
 
-export function filterProducts<T extends { name: string; description?: string; category: string; sku: string; priceRetail: number; isFeatured?: boolean; brand?: string; specs?: { label: string; value: string }[] }>(
+export function filterProducts<T extends { name: string; description?: string; category: string; sku: string; priceRetail?: number; isFeatured?: boolean; brand?: string; specs?: { label: string; value: string }[] }>(
   products: T[],
   searchQuery: string,
   selectedCategory: string,
@@ -97,8 +106,8 @@ export function filterProducts<T extends { name: string; description?: string; c
   });
 
   return filtered.sort((a, b) => {
-    if (sortBy === 'price-asc') return a.priceRetail - b.priceRetail;
-    if (sortBy === 'price-desc') return b.priceRetail - a.priceRetail;
+    if (sortBy === 'price-asc') return (a.priceRetail ?? 0) - (b.priceRetail ?? 0);
+    if (sortBy === 'price-desc') return (b.priceRetail ?? 0) - (a.priceRetail ?? 0);
     if (sortBy === 'name') return a.name.localeCompare(b.name);
     // default: featured first
     if (a.isFeatured && !b.isFeatured) return -1;
@@ -110,18 +119,19 @@ export function filterProducts<T extends { name: string; description?: string; c
 export function generateWhatsAppQuoteMessage(
   customerName: string,
   items: CalculableCartItem[],
-  total: number,
+  _total?: number,
   projectNotes?: string
 ): string {
-  const header = `Hola Blikem! Mi nombre es ${customerName || 'Cliente'}. Quisiera solicitar cotización para los siguientes materiales eléctricos:`;
+  const header = `Hola Blikem Fábrica! Mi nombre / Razón Social es *${customerName || 'Cliente / Empresa'}*. Quisiera solicitar cotización directa de fábrica para el siguiente cómputo de materiales:`;
   const itemList = items
     .map(
       (item, idx) =>
-        `${idx + 1}. [${item.product.sku}] ${item.product.name} x${item.quantity} un.`
+        `${idx + 1}. [${item.product.sku}] ${item.product.name} — *${item.quantity} unidades*`
     )
     .join('\n');
-  const totalLine = `*Total estimado:* ${formatCurrency(total)}`;
-  const notesLine = projectNotes ? `\n*Detalles del proyecto:* ${projectNotes}` : '';
+  const totalItems = items.reduce((acc, curr) => acc + curr.quantity, 0);
+  const summaryLine = `*Total de artículos solicitados:* ${totalItems} unidades distribuidas en ${items.length} productos.`;
+  const notesLine = projectNotes ? `\n*Datos de la obra / Destino:* ${projectNotes}` : '';
 
-  return `${header}\n\n${itemList}\n\n${totalLine}${notesLine}\n\nQuedo a la espera de su confirmación de stock y asesoramiento. Gracias!`;
+  return `${header}\n\n${itemList}\n\n${summaryLine}${notesLine}\n\nQuedamos a la espera de su cotización comercial y plazos de entrega en planta/obra. Muchas gracias!`;
 }

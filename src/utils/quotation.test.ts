@@ -30,9 +30,9 @@ test('applies wholesale price when quantity reaches or exceeds threshold', () =>
   assert.equal(price, 9600);
 });
 
-test('applies wholesale price when forced wholesale is true regardless of quantity', () => {
+test('applies retail price when quantity is below wholesale threshold even with forced wholesale', () => {
   const price = getApplicablePrice(mockProduct, 2, true);
-  assert.equal(price, 9600);
+  assert.equal(price, 12000);
 });
 
 test('calculates correct item totals', () => {

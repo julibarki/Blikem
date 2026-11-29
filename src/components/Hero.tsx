@@ -12,7 +12,7 @@ export const Hero: React.FC<HeroProps> = ({ onExploreProducts, onRequestAdvice }
       {/* Background Image with Dark Scrim for high contrast */}
       <div className="absolute inset-0 z-0">
         <img
-          src="/src/assets/images/hero_electrical_distributor_1792159237867.jpg"
+          src="/images/hero_electrical_distributor_1792159237867.jpg"
           alt="Centro de distribución y showroom de materiales eléctricos Blikem"
           referrerPolicy="no-referrer"
           className="w-full h-full object-cover object-center brightness-[0.38] contrast-[1.08]"
@@ -24,37 +24,37 @@ export const Hero: React.FC<HeroProps> = ({ onExploreProducts, onRequestAdvice }
         <div className="max-w-3xl">
           {/* Unboxed subtle kicker (Zero-Pill Discipline) */}
           <div className="flex items-center gap-2 text-xs sm:text-sm font-semibold tracking-wider uppercase text-amber-400 mb-4">
-            <span>Distribuidor Oficial</span>
+            <span>Fabricantes Directos</span>
             <span aria-hidden="true">·</span>
-            <span>Mayorista & Minorista</span>
+            <span>Venta Exclusiva B2B</span>
             <span aria-hidden="true">·</span>
-            <span>Desde 2023</span>
+            <span>Locales, Obras y Proyectos</span>
           </div>
 
           <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight text-white leading-tight mb-6">
-            Materiales Eléctricos, Iluminación y Electrónica en un Solo Lugar
+            Fabricación y Provisión Directa de Materiales Eléctricos e Iluminación
           </h1>
 
           <p className="text-base sm:text-lg text-slate-200 mb-8 leading-relaxed max-w-2xl">
-            Soluciones integrales para instaladores, constructoras, comercios y particulares. Contamos con stock permanente en térmicas, disyuntores, llaves de luz, cables y luminarias LED de máxima confiabilidad con certificación IRAM.
+            Abastecimiento exclusivo para locales de electricidad e iluminación, empresas constructoras y proyectos de mediano y gran alcance. Línea completa homologada bajo normativa IRAM con cotización directa de fábrica.
           </p>
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4">
             <button
               type="button"
               onClick={onExploreProducts}
-              className="inline-flex items-center justify-center gap-2.5 px-6 py-3.5 text-base font-bold text-slate-950 bg-amber-400 hover:bg-amber-300 rounded-lg transition-all shadow-md hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+              className="inline-flex items-center justify-center gap-2.5 px-6 py-3.5 text-base font-bold text-slate-950 bg-amber-400 hover:bg-amber-300 rounded-lg transition-all shadow-md hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 cursor-pointer"
             >
-              <span>Ver Catálogo de Productos</span>
+              <span>Explorar Catálogo Técnico</span>
               <ArrowRight className="w-5 h-5" />
             </button>
 
             <button
               type="button"
               onClick={onRequestAdvice}
-              className="inline-flex items-center justify-center gap-2 px-6 py-3.5 text-base font-semibold text-white bg-slate-800/80 hover:bg-slate-700 border border-slate-600 rounded-lg transition-colors backdrop-blur-sm"
+              className="inline-flex items-center justify-center gap-2 px-6 py-3.5 text-base font-semibold text-white bg-slate-800/80 hover:bg-slate-700 border border-slate-600 rounded-lg transition-colors backdrop-blur-sm cursor-pointer"
             >
-              <span>Asesoramiento Personalizado</span>
+              <span>Ingeniería & Cómputos para Obra</span>
             </button>
           </div>
         </div>
@@ -66,9 +66,9 @@ export const Hero: React.FC<HeroProps> = ({ onExploreProducts, onRequestAdvice }
               <Headphones className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-white">Atención Personalizada</h2>
+              <h2 className="text-sm font-bold text-white">Atención a Comercios</h2>
               <p className="text-xs text-slate-300 mt-1">
-                Técnicos especialistas en proyectos eléctricos y lumínicos.
+                Canal exclusivo para locales de electricidad e iluminación.
               </p>
             </div>
           </div>
@@ -78,9 +78,9 @@ export const Hero: React.FC<HeroProps> = ({ onExploreProducts, onRequestAdvice }
               <ShieldCheck className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-white">Calidad Certificada</h2>
+              <h2 className="text-sm font-bold text-white">Calidad Homologada</h2>
               <p className="text-xs text-slate-300 mt-1">
-                Productos ensayados bajo rigurosa normativa IRAM e IEC.
+                Línea ensayada bajo normas IRAM e IEC para exigencia de obra.
               </p>
             </div>
           </div>
@@ -90,9 +90,9 @@ export const Hero: React.FC<HeroProps> = ({ onExploreProducts, onRequestAdvice }
               <Award className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-white">Precios Mayoristas</h2>
+              <h2 className="text-sm font-bold text-white">Fábrica Directa</h2>
               <p className="text-xs text-slate-300 mt-1">
-                Descuentos por escala en volumen para obras y electricistas.
+                Cotización directa según escala de proyecto y volumen.
               </p>
             </div>
           </div>
@@ -102,9 +102,9 @@ export const Hero: React.FC<HeroProps> = ({ onExploreProducts, onRequestAdvice }
               <Truck className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-white">Entrega en Obra</h2>
+              <h2 className="text-sm font-bold text-white">Despacho y Logística</h2>
               <p className="text-xs text-slate-300 mt-1">
-                Logística programada en obra o retiro inmediato en showroom.
+                Entregas programadas directo en planta, depósito u obra.
               </p>
             </div>
           </div>

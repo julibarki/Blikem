@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
-import { X, Trash2, Plus, Minus, MessageSquare, ArrowRight, Check, FileDown, Building2, AlertTriangle, AlertCircle } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { X, Trash2, Plus, Minus, MessageSquare, Check } from 'lucide-react';
 import { CartItem } from '../types';
-import { calculateCartTotals, formatCurrency, generateWhatsAppQuoteMessage, getApplicablePrice } from '../utils/quotation';
+import { calculateCartTotals, generateWhatsAppQuoteMessage } from '../utils/quotation';
 import { getWhatsAppUrl } from '../constants/contact';
 
 interface QuoteCartDrawerProps {
@@ -23,13 +23,27 @@ export const QuoteCartDrawer: React.FC<QuoteCartDrawerProps> = ({
   onRemoveItem,
   onClearCart,
   isWholesale,
-  onToggleWholesale,
 }) => {
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [projectNotes, setProjectNotes] = useState('');
   const [copiedSummary, setCopiedSummary] = useState(false);
   const [isConfirmingClear, setIsConfirmingClear] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (isConfirmingClear) {
+          setIsConfirmingClear(false);
+        } else {
+          onClose();
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, isConfirmingClear, onClose]);
 
   if (!isOpen) return null;
 
@@ -55,10 +69,6 @@ export const QuoteCartDrawer: React.FC<QuoteCartDrawerProps> = ({
     setTimeout(() => setCopiedSummary(false), 2000);
   };
 
-  const hasAnyStockWarning = items.some(
-    (item) => !item.product.inStock || (item.product.stockQuantity ?? 1) === 0 || item.quantity > (item.product.stockQuantity ?? 9999)
-  );
-
   return (
     <div
       className="fixed inset-0 z-50 overflow-hidden"
@@ -73,8 +83,47 @@ export const QuoteCartDrawer: React.FC<QuoteCartDrawerProps> = ({
       />
 
       <div className="fixed inset-y-0 right-0 max-w-full flex pl-10">
-        <div className="w-screen max-w-md bg-white border-l border-slate-200 shadow-2xl flex flex-col">
+        <div className="w-screen max-w-md bg-white border-l border-slate-200 shadow-2xl flex flex-col relative overflow-hidden">
           
+          {/* Custom Confirmation Modal for Clearing Budget */}
+          {isConfirmingClear && (
+            <div className="absolute inset-0 bg-slate-950/50 backdrop-blur-xs z-50 flex items-center justify-center p-6 animate-fadeIn">
+              <div className="w-full max-w-xs bg-white rounded-2xl p-6 shadow-2xl border border-slate-100 flex flex-col items-center text-center space-y-4">
+                <div className="w-12 h-12 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center shadow-xs">
+                  <Trash2 className="w-6 h-6" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900">
+                    ¿Vaciar presupuesto?
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">
+                    Se eliminarán <span className="font-semibold text-slate-700">{totals.totalItemsCount} {totals.totalItemsCount === 1 ? 'artículo' : 'artículos'}</span> del presupuesto actual. Esta acción no se puede deshacer.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2.5 w-full pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsConfirmingClear(false)}
+                    className="flex-1 py-2.5 px-3 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors cursor-pointer"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClearCart();
+                      setIsConfirmingClear(false);
+                    }}
+                    className="flex-1 py-2.5 px-3 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl transition-colors shadow-xs cursor-pointer flex items-center justify-center gap-1.5"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Sí, vaciar</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Drawer Header */}
           <div className="px-6 py-5 border-b border-slate-200 flex items-center justify-between">
             <div className="flex items-center gap-2.5">
@@ -86,29 +135,34 @@ export const QuoteCartDrawer: React.FC<QuoteCartDrawerProps> = ({
               </span>
             </div>
 
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Cerrar presupuesto"
-              className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
+            <div className="flex items-center gap-2">
+              {items.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setIsConfirmingClear(true)}
+                  className="text-xs font-medium text-rose-600 hover:text-rose-700 hover:bg-rose-50 px-2.5 py-1.5 rounded-lg border border-rose-200 hover:border-rose-300 transition-colors flex items-center gap-1.5 cursor-pointer"
+                  title="Eliminar todos los productos del presupuesto"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Vaciar todo</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Cerrar presupuesto"
+                className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
           </div>
 
-          {/* Wholesale Switcher in Drawer */}
-          <div className="px-6 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-600">
-              {isWholesale ? 'Tarifa: Mayorista' : 'Tarifa: Minorista'}
-            </span>
-            <button
-              type="button"
-              onClick={onToggleWholesale}
-              className="text-xs font-bold text-amber-700 hover:text-amber-800 underline flex items-center gap-1 cursor-pointer"
-            >
-              <Building2 className="w-3.5 h-3.5" />
-              <span>{isWholesale ? 'Ver como Minorista' : 'Aplicar Tarifa Mayorista'}</span>
-            </button>
+          {/* Wholesale Switcher Removed - Factory Direct B2B Notice */}
+          <div className="px-6 py-2.5 bg-amber-50/70 border-b border-amber-200/80 flex items-center justify-between text-xs text-amber-950 font-semibold">
+            <span>🏭 Provisión Directa de Fábrica a Comercios y Obras</span>
+            <span className="text-[10px] bg-amber-200/80 px-2 py-0.5 rounded font-mono">B2B</span>
           </div>
 
           {/* Cart Item List */}
@@ -117,34 +171,22 @@ export const QuoteCartDrawer: React.FC<QuoteCartDrawerProps> = ({
               <div className="py-16 text-center text-slate-500">
                 <p className="text-sm font-medium">El presupuesto está vacío</p>
                 <p className="text-xs text-slate-400 mt-1 mb-4">
-                  Seleccione artículos del catálogo para calcular costos y pedir cotización inmediata.
+                  Seleccione artículos del catálogo para calcular el cómputo y solicitar cotización inmediata a fábrica.
                 </p>
                 <button
                   type="button"
                   onClick={onClose}
-                  className="px-4 py-2 text-xs font-bold text-slate-900 bg-amber-400 rounded-lg hover:bg-amber-500 cursor-pointer"
+                  className="px-4 py-2 text-xs font-bold text-slate-900 bg-amber-400 hover:bg-amber-500 rounded-lg cursor-pointer"
                 >
-                  Explorar Productos
+                  Explorar Catálogo
                 </button>
               </div>
             ) : (
               items.map((item) => {
-                const applicableUnit = getApplicablePrice(item.product, item.quantity, isWholesale);
-                const lineTotal = applicableUnit * item.quantity;
-                const availableStock = typeof item.product.stockQuantity === 'number' ? item.product.stockQuantity : (item.product.inStock ? 10 : 0);
-                const isOutOfStock = !item.product.inStock || availableStock === 0;
-                const isExceedingStock = !isOutOfStock && item.quantity > availableStock;
-
                 return (
                   <div
                     key={item.product.id}
-                    className={`p-4 rounded-xl border flex flex-col gap-2.5 transition-colors ${
-                      isOutOfStock
-                        ? 'bg-rose-50/40 border-rose-200'
-                        : isExceedingStock
-                        ? 'bg-amber-50/40 border-amber-200'
-                        : 'bg-slate-50 border-slate-200'
-                    }`}
+                    className="p-4 rounded-xl border border-slate-200 bg-slate-50 flex flex-col gap-2.5 transition-colors"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div>
@@ -152,6 +194,7 @@ export const QuoteCartDrawer: React.FC<QuoteCartDrawerProps> = ({
                         <h4 className="text-xs font-bold text-slate-900 leading-snug line-clamp-2">
                           {item.product.name}
                         </h4>
+                        <span className="text-[11px] text-amber-700 font-medium">{item.product.brand}</span>
                       </div>
 
                       <button
@@ -159,23 +202,11 @@ export const QuoteCartDrawer: React.FC<QuoteCartDrawerProps> = ({
                         onClick={() => onRemoveItem(item.product.id)}
                         aria-label={`Eliminar ${item.product.name}`}
                         className="text-slate-400 hover:text-rose-600 p-1 cursor-pointer"
+                        title="Quitar ítem"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </div>
-
-                    {/* Stock Warning Alerts on Line Item */}
-                    {isOutOfStock ? (
-                      <div className="flex items-center gap-1.5 text-[10px] text-rose-700 font-semibold bg-rose-100/70 px-2 py-0.5 rounded">
-                        <AlertCircle className="w-3 h-3 shrink-0" />
-                        <span>Sin stock inmediato en depósito (se cotizará a pedido).</span>
-                      </div>
-                    ) : isExceedingStock ? (
-                      <div className="flex items-center gap-1.5 text-[10px] text-amber-800 font-semibold bg-amber-100/70 px-2 py-0.5 rounded">
-                        <AlertTriangle className="w-3 h-3 shrink-0" />
-                        <span>Cantidad ({item.quantity}) supera el stock físico ({availableStock} un.).</span>
-                      </div>
-                    ) : null}
 
                     <div className="flex items-center justify-between pt-2 border-t border-slate-200/60">
                       {/* Quantity Stepper */}
@@ -189,7 +220,7 @@ export const QuoteCartDrawer: React.FC<QuoteCartDrawerProps> = ({
                           <Minus className="w-3 h-3" />
                         </button>
                         <span className="px-3 py-1 text-xs font-bold text-slate-900 font-mono-numbers">
-                          {item.quantity}
+                          {item.quantity} un.
                         </span>
                         <button
                           type="button"
@@ -201,14 +232,9 @@ export const QuoteCartDrawer: React.FC<QuoteCartDrawerProps> = ({
                         </button>
                       </div>
 
-                      <div className="text-right">
-                        <div className="text-xs font-extrabold text-slate-900 font-mono-numbers">
-                          {formatCurrency(lineTotal)}
-                        </div>
-                        <div className="text-[10px] text-slate-400">
-                          {formatCurrency(applicableUnit)} c/u
-                        </div>
-                      </div>
+                      <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded border border-emerald-200/60">
+                        A cotizar por volumen
+                      </span>
                     </div>
                   </div>
                 );
@@ -224,12 +250,12 @@ export const QuoteCartDrawer: React.FC<QuoteCartDrawerProps> = ({
 
                 <div>
                   <label htmlFor="quote-cust-name" className="block text-[11px] font-semibold text-slate-600 mb-1">
-                    Su Nombre o Razón Social
+                    Razón Social / Nombre Comercial *
                   </label>
                   <input
                     id="quote-cust-name"
                     type="text"
-                    placeholder="Ej. Juan Pérez / Constructora Baires"
+                    placeholder="Ej. Electro Baires S.A. / Constructora Norte"
                     value={customerName}
                     onChange={(e) => setCustomerName(e.target.value)}
                     className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-amber-500"
@@ -238,7 +264,7 @@ export const QuoteCartDrawer: React.FC<QuoteCartDrawerProps> = ({
 
                 <div>
                   <label htmlFor="quote-cust-phone" className="block text-[11px] font-semibold text-slate-600 mb-1">
-                    Teléfono / WhatsApp de Contacto
+                    Teléfono / WhatsApp de Contacto *
                   </label>
                   <input
                     id="quote-cust-phone"
@@ -252,12 +278,12 @@ export const QuoteCartDrawer: React.FC<QuoteCartDrawerProps> = ({
 
                 <div>
                   <label htmlFor="quote-notes" className="block text-[11px] font-semibold text-slate-600 mb-1">
-                    Ubicación de entrega u observaciones
+                    Destino de entrega / Nombre de la obra
                   </label>
                   <input
                     id="quote-notes"
                     type="text"
-                    placeholder="Ej. Entrega en obra Palermo, factura A"
+                    placeholder="Ej. Obra Torre Palermo, entrega en depósito"
                     value={projectNotes}
                     onChange={(e) => setProjectNotes(e.target.value)}
                     className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-amber-500"
@@ -267,38 +293,27 @@ export const QuoteCartDrawer: React.FC<QuoteCartDrawerProps> = ({
             )}
           </div>
 
-          {/* Drawer Footer with Totals & Actions */}
+          {/* Drawer Footer with Cómputo Summary & WhatsApp Action */}
           {items.length > 0 && (
             <div className="p-6 bg-slate-50 border-t border-slate-200 space-y-4">
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs text-slate-500">
-                  <span>Subtotal estimado</span>
-                  <span className="font-mono-numbers font-medium">{totals.formattedSubtotal}</span>
-                </div>
-                {totals.totalSavings > 0 && (
-                  <div className="flex items-center justify-between text-xs text-emerald-600 font-medium">
-                    <span>Ahorro por escala mayorista</span>
-                    <span className="font-mono-numbers">-{totals.formattedSavings}</span>
-                  </div>
-                )}
-                <div className="flex items-center justify-between text-base font-extrabold text-slate-900 pt-2 border-t border-slate-200">
-                  <span>Total Estimado (ARS)</span>
-                  <span className="font-mono-numbers text-lg text-slate-950">
-                    {totals.formattedSubtotal}
+              <div className="p-3 bg-white rounded-xl border border-slate-200 space-y-1.5">
+                <div className="flex items-center justify-between text-xs text-slate-600">
+                  <span>Total de unidades solicitadas:</span>
+                  <span className="font-bold text-slate-900 font-mono-numbers">
+                    {totals.totalItemsCount} unidades
                   </span>
                 </div>
-
-                {hasAnyStockWarning && (
-                  <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 p-2 rounded-lg mt-1">
-                    ℹ️ Su presupuesto contiene artículos con stock a coordinar. El asesor comercial confirmará plazos y disponibilidad final en la respuesta de WhatsApp.
-                  </p>
-                )}
-
-                <p className="text-[10px] text-slate-400">
-                  * Precios sujetos a confirmación de stock y tipo de cambio al momento de emisión de la orden.
-                </p>
+                <div className="flex items-center justify-between text-xs text-slate-600">
+                  <span>Variedad de artículos:</span>
+                  <span className="font-semibold text-slate-800">
+                    {items.length} productos
+                  </span>
+                </div>
+                <div className="pt-2 border-t border-slate-100 text-[11px] text-amber-800 font-medium flex items-center gap-1.5">
+                  <Check className="w-3.5 h-3.5 text-amber-600" />
+                  <span>Respuesta comercial con lista mayorista y plazos de entrega</span>
+                </div>
               </div>
-
               <div className="space-y-2">
                 {/* Native anchor to open WhatsApp without window.open */}
                 <a
@@ -320,35 +335,15 @@ export const QuoteCartDrawer: React.FC<QuoteCartDrawerProps> = ({
                     {copiedSummary ? '✓ Copiado al portapapeles' : 'Copiar Texto del Pedido'}
                   </button>
 
-                  {isConfirmingClear ? (
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onClearCart();
-                          setIsConfirmingClear(false);
-                        }}
-                        className="py-2 px-2 text-[11px] font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg cursor-pointer"
-                      >
-                        Confirmar
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setIsConfirmingClear(false)}
-                        className="py-2 px-2 text-[11px] font-medium text-slate-600 hover:bg-slate-200 rounded-lg cursor-pointer"
-                      >
-                        No
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => setIsConfirmingClear(true)}
-                      className="py-2 px-3 text-xs font-medium text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
-                    >
-                      Vaciar
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => setIsConfirmingClear(true)}
+                    className="py-2 px-3 text-xs font-medium text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer flex items-center gap-1.5"
+                    title="Vaciar presupuesto"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Vaciar</span>
+                  </button>
                 </div>
               </div>
             </div>

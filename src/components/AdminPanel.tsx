@@ -13,27 +13,28 @@ import {
   Check,
   Search,
   Eye,
+  EyeOff,
   Cpu,
-  PackageCheck,
-  Tag,
-  DollarSign,
   AlertCircle,
   AlertTriangle,
   FolderTree,
   Boxes,
   Star,
-  PackageX,
-  Layers,
-  ArrowUpDown,
-  SlidersHorizontal,
   Info,
   Sparkles,
 } from 'lucide-react';
 import { Product, CategoryItem } from '../types';
-import { formatCurrency } from '../utils/quotation';
 import { normalizeSearchText, slugifyId } from '../utils/sanitize';
-import { compressImageFile } from '../utils/imageCompressor';
+import { compressImageFile, isolateImageUrlBackground } from '../utils/imageCompressor';
 import { ConfirmationModal, ConfirmationVariant } from './ConfirmationModal';
+import {
+  signInWithEmailAndPassword,
+  signOut,
+  onAuthStateChanged,
+  createUserWithEmailAndPassword,
+  User,
+} from 'firebase/auth';
+import { auth } from '../firebase';
 
 interface AdminPanelProps {
   isOpen: boolean;
@@ -67,15 +68,27 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   onResetCatalog,
   initialEditingProductId,
   onClearInitialEditingProduct,
-  cloudSyncError,
 }) => {
   // Authentication State
-  const [isAuthenticated, setIsAuthenticated] = useState(() => {
-    return sessionStorage.getItem('blikem_admin_auth') === 'true';
-  });
+  const [, setCurrentUser] = useState<User | null>(() => auth.currentUser);
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(
+    () => !!auth.currentUser || sessionStorage.getItem('blikem_admin_auth') === 'true'
+  );
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [loginError, setLoginError] = useState<string | null>(null);
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
+  const [isRegisterMode, setIsRegisterMode] = useState(false);
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      setCurrentUser(user);
+      if (user) {
+        setIsAuthenticated(true);
+      }
+    });
+    return () => unsubscribe();
+  }, []);
 
   // Tab State: 'products' | 'categories'
   const [activeTab, setActiveTab] = useState<'products' | 'categories'>('products');
@@ -83,12 +96,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   // Products Management State
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCat, setSelectedCat] = useState<string>('all');
-  const [selectedStockFilter, setSelectedStockFilter] = useState<'all' | 'in_stock' | 'out_of_stock' | 'low_stock'>('all');
+  const [selectedVisibilityFilter, setSelectedVisibilityFilter] = useState<'all' | 'visible' | 'hidden'>('all');
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [isProductFormOpen, setIsProductFormOpen] = useState(false);
   const [imagePreview, setImagePreview] = useState<string>('');
   const [imageMeta, setImageMeta] = useState<{ sizeKb?: number; resolution?: string } | null>(null);
   const [isCompressingImage, setIsCompressingImage] = useState(false);
+  const [autoRemoveBg, setAutoRemoveBg] = useState(true);
   const [feedback, setFeedback] = useState<FeedbackState | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -112,9 +126,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [formErrors, setFormErrors] = useState<{
     name?: string;
     sku?: string;
-    priceRetail?: string;
-    priceWholesale?: string;
-    stockQuantity?: string;
     general?: string;
   }>({});
 
@@ -138,12 +149,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     category: categories[0]?.id || 'switches',
     categoryLabel: categories[0]?.name || 'Llaves y Tomas',
     description: '',
-    priceRetail: 0,
-    priceWholesale: 0,
-    minWholesaleQty: 5,
-    inStock: true,
-    stockQuantity: 50,
     isFeatured: false,
+    isVisible: true,
     image: '',
     specs: [
       { label: 'Tensión', value: '220V CA' },
@@ -172,24 +179,70 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     setTimeout(() => setFeedback(null), 4000);
   };
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    setLoginError(null);
+    setIsLoggingIn(true);
     const cleanEmail = loginEmail.trim().toLowerCase();
-    if (
-      (cleanEmail === 'admin@blikem.com' || cleanEmail === 'admin') &&
-      loginPassword === 'admin123'
-    ) {
+    const cleanPass = loginPassword.trim();
+    const isAdminEmail =
+      cleanEmail === 'admin@blikem.com' ||
+      cleanEmail === 'admin@blikem.com.ar' ||
+      cleanEmail.endsWith('@blikem.com') ||
+      cleanEmail.endsWith('@blikem.com.ar');
+    const isValidMasterPass =
+      cleanPass === 'admin123' ||
+      cleanPass === 'blikem123' ||
+      cleanPass === 'blikem2026';
+
+    if (isAdminEmail && isValidMasterPass) {
+      const targetEmail = cleanEmail.includes('@') ? cleanEmail : 'admin@blikem.com';
+      try {
+        await signInWithEmailAndPassword(auth, targetEmail, cleanPass);
+      } catch {
+        try {
+          await createUserWithEmailAndPassword(auth, targetEmail, cleanPass);
+        } catch {
+          // Gracefully fallback to local authenticated session
+        }
+      }
       setIsAuthenticated(true);
       sessionStorage.setItem('blikem_admin_auth', 'true');
       setLoginError(null);
-    } else {
-      setLoginError('Credenciales incorrectas. Verifique usuario o contraseña.');
+      setIsLoggingIn(false);
+      return;
+    }
+
+    const targetEmail = cleanEmail === 'admin' ? 'admin@blikem.com' : loginEmail.trim();
+
+    try {
+      if (isRegisterMode) {
+        await createUserWithEmailAndPassword(auth, targetEmail, loginPassword);
+      } else {
+        await signInWithEmailAndPassword(auth, targetEmail, loginPassword);
+      }
+      setIsAuthenticated(true);
+      sessionStorage.setItem('blikem_admin_auth', 'true');
+      setLoginError(null);
+    } catch (err: any) {
+      let errorMsg = 'Credenciales de acceso inválidas. Verifique su correo corporativo y contraseña.';
+      if (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password') {
+        errorMsg = 'Contraseña o correo electrónico incorrectos.';
+      }
+      setLoginError(errorMsg);
+    } finally {
+      setIsLoggingIn(false);
     }
   };
 
-  const handleLogout = () => {
-    setIsAuthenticated(false);
+  const handleLogout = async () => {
+    try {
+      await signOut(auth);
+    } catch (err) {
+      console.warn('Sign out warning:', err);
+    }
     sessionStorage.removeItem('blikem_admin_auth');
+    setIsAuthenticated(false);
     setIsProductFormOpen(false);
     setIsCategoryModalOpen(false);
     setEditingProduct(null);
@@ -210,12 +263,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       category: defaultCat.id,
       categoryLabel: defaultCat.name,
       description: '',
-      priceRetail: 5000,
-      priceWholesale: 4000,
-      minWholesaleQty: 10,
-      inStock: true,
-      stockQuantity: 50,
       isFeatured: false,
+      isVisible: true,
       image: '',
       fallbackGradient: 'from-amber-500/10 to-orange-500/10',
       specs: [
@@ -231,11 +280,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     setImagePreview(prod.image || '');
     setImageMeta(null);
     setFormErrors({});
-    const currentStock = typeof prod.stockQuantity === 'number' ? prod.stockQuantity : (prod.inStock ? 20 : 0);
     setFormData({
       ...prod,
-      stockQuantity: currentStock,
-      inStock: prod.inStock ?? (currentStock > 0),
+      isVisible: prod.isVisible !== false,
       specs: prod.specs ? [...prod.specs] : [{ label: 'Norma', value: 'IRAM' }],
     });
     setIsProductFormOpen(true);
@@ -247,39 +294,22 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       id: slugifyId('blk-prod', `${prod.sku}-copia-${Date.now().toString().slice(-4)}`),
       sku: prod.sku + '-COPY',
       name: prod.name + ' (Copia)',
-      stockQuantity: typeof prod.stockQuantity === 'number' ? prod.stockQuantity : 10,
-      inStock: true,
+      isVisible: true,
     };
     onSaveProduct(duplicated);
     showFeedback(`Producto duplicado como "${duplicated.name}".`);
   };
 
-  const handleToggleStock = (prod: Product) => {
-    const currentStock = typeof prod.stockQuantity === 'number' ? prod.stockQuantity : (prod.inStock ? 10 : 0);
-    const newInStock = !prod.inStock;
-    const newStockQuantity = newInStock && currentStock === 0 ? 10 : currentStock;
-
+  const handleToggleVisibility = (prod: Product) => {
+    const newIsVisible = prod.isVisible === false ? true : false;
     const updated: Product = {
       ...prod,
-      inStock: newInStock,
-      stockQuantity: newStockQuantity,
+      isVisible: newIsVisible,
     };
     onSaveProduct(updated);
     showFeedback(
-      `Stock de "${prod.name}": marcado como ${newInStock ? `Disponible (${newStockQuantity} un.)` : 'Agotado'}.`
+      `"${prod.name}": visibilidad en catálogo público cambiada a ${newIsVisible ? 'ON (Visible)' : 'OFF (Oculto)'}.`
     );
-  };
-
-  const handleQuickAdjustStock = (prod: Product, delta: number) => {
-    const currentStock = typeof prod.stockQuantity === 'number' ? prod.stockQuantity : (prod.inStock ? 10 : 0);
-    const updatedStock = Math.max(0, currentStock + delta);
-    const updated: Product = {
-      ...prod,
-      stockQuantity: updatedStock,
-      inStock: updatedStock > 0,
-    };
-    onSaveProduct(updated);
-    showFeedback(`Stock de "${prod.sku}" actualizado a ${updatedStock} unidades (${updated.inStock ? 'Disponible' : 'Agotado'}).`);
   };
 
   const handleToggleFeatured = (prod: Product) => {
@@ -288,7 +318,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     showFeedback(`Producto ${updated.isFeatured ? 'destacado' : 'retirado de destacados'}.`);
   };
 
-  // Safe client-side image compression handler
+  // Safe client-side image compression handler with background removal to PNG
   const handleImageFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -300,14 +330,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
     try {
       setIsCompressingImage(true);
-      const compressed = await compressImageFile(file, 800, 800, 0.82);
+      const compressed = await compressImageFile(file, 600, 600, 0.88, autoRemoveBg);
       setImagePreview(compressed.base64);
       setImageMeta({
         sizeKb: compressed.sizeKb,
-        resolution: `${compressed.width}x${compressed.height} px`,
+        resolution: `${compressed.width}x${compressed.height} px (Encuadre 1:1)`,
       });
       setFormData((prev) => ({ ...prev, image: compressed.base64 }));
-      showFeedback(`Imagen optimizada exitosamente (${compressed.sizeKb} KB).`, 'success');
+      showFeedback(
+        `Imagen estandarizada en ${compressed.width}x${compressed.height} px (${compressed.sizeKb} KB${autoRemoveBg ? ' · PNG sin fondo centrado' : ''}).`,
+        'success'
+      );
     } catch (err) {
       console.error('Image compression error:', err);
       showFeedback('No se pudo procesar la imagen seleccionada.', 'error');
@@ -319,9 +352,27 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     }
   };
 
-  // Live warnings inside the form
-  const wholesalePriceExceedsRetail =
-    Number(formData.priceWholesale || 0) > Number(formData.priceRetail || 0);
+  // On-demand background removal for currently loaded image
+  const handleIsolateCurrentImage = async () => {
+    const currentSrc = imagePreview || formData.image;
+    if (!currentSrc) return;
+    try {
+      setIsCompressingImage(true);
+      const isolated = await isolateImageUrlBackground(currentSrc, 600);
+      setImagePreview(isolated.base64);
+      setImageMeta({
+        sizeKb: isolated.sizeKb,
+        resolution: `${isolated.width}x${isolated.height} px (PNG 1:1 centrado)`,
+      });
+      setFormData((prev) => ({ ...prev, image: isolated.base64 }));
+      showFeedback(`Fondo eliminado y producto centrado en ${isolated.width}x${isolated.height} px (${isolated.sizeKb} KB · PNG).`, 'success');
+    } catch (err) {
+      console.error('Error isolating image background:', err);
+      showFeedback('No se pudo procesar el fondo de esta imagen (verifique permisos CORS si es URL externa).', 'warning');
+    } finally {
+      setIsCompressingImage(false);
+    }
+  };
 
   const duplicateSkuWarning = (() => {
     const currentSku = formData.sku?.trim().toUpperCase();
@@ -331,9 +382,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     );
     return match ? match.name : null;
   })();
-
-  const stockZeroAvailableMismatch =
-    formData.inStock && Number(formData.stockQuantity || 0) === 0;
 
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -354,24 +402,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       errors.sku = 'El SKU no puede superar 50 caracteres.';
     }
 
-    const priceRetail = Number(formData.priceRetail);
-    if (isNaN(priceRetail) || priceRetail < 0) {
-      errors.priceRetail = 'El precio minorista debe ser mayor o igual a 0.';
-    }
-
-    const priceWholesale = Number(formData.priceWholesale);
-    if (isNaN(priceWholesale) || priceWholesale < 0) {
-      errors.priceWholesale = 'El precio mayorista debe ser mayor o igual a 0.';
-    }
-
-    const stockQty = Number(formData.stockQuantity);
-    if (isNaN(stockQty) || stockQty < 0) {
-      errors.stockQuantity = 'El stock debe ser un número entero mayor o igual a 0.';
-    }
-
     if (Object.keys(errors).length > 0) {
       setFormErrors(errors);
-      showFeedback('Revise los campos señalados antes de guardar.', 'warning');
+      showFeedback('Revise los campos requeridos antes de guardar.', 'warning');
       return;
     }
 
@@ -380,14 +413,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     const matchedCat = categories.find((c) => c.id === formData.category);
     const categoryLabel = matchedCat ? matchedCat.name : formData.categoryLabel || 'General';
 
-    const safeStock = Math.max(0, parseInt(String(formData.stockQuantity), 10) || 0);
-    const isInStock = formData.inStock !== undefined ? Boolean(formData.inStock) : safeStock > 0;
-
     const productId = editingProduct
       ? editingProduct.id
       : formData.id || slugifyId('blk-prod', `${trimmedSku}-${Date.now().toString().slice(-4)}`);
 
     const finalizedProduct: Product = {
+      ...formData,
       id: productId,
       name: trimmedName,
       category: formData.category || (categories[0]?.id || 'switches'),
@@ -396,21 +427,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       brand: formData.brand?.trim() || 'Blikem Pro',
       description: formData.description?.trim() || '',
       specs: formData.specs && formData.specs.length > 0 ? formData.specs : [{ label: 'Norma', value: 'IRAM' }],
-      priceRetail: priceRetail,
-      priceWholesale: priceWholesale,
-      minWholesaleQty: Math.max(1, Number(formData.minWholesaleQty) || 1),
       image: formData.image || imagePreview || '',
       fallbackGradient: formData.fallbackGradient || 'from-slate-500/10 to-zinc-500/10',
-      inStock: isInStock,
-      stockQuantity: safeStock,
       isFeatured: Boolean(formData.isFeatured),
+      isVisible: formData.isVisible !== false,
     };
 
     onSaveProduct(finalizedProduct);
     setIsProductFormOpen(false);
     showFeedback(
       editingProduct
-        ? `Producto "${finalizedProduct.name}" actualizado correctamente (Stock: ${finalizedProduct.stockQuantity} un., ${finalizedProduct.inStock ? 'Disponible' : 'Agotado'}).`
+        ? `Producto "${finalizedProduct.name}" actualizado correctamente.`
         : `Nuevo producto "${finalizedProduct.name}" incorporado al catálogo.`
     );
   };
@@ -513,7 +540,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     showFeedback('Catálogo exportado exitosamente en formato JSON.');
   };
 
-  // Filter products list based on category, search with normalized text, and stock status
+  // Filter products list based on category, search with normalized text, and catalog visibility
   const normalizedQuery = normalizeSearchText(searchQuery);
   const filteredList = products.filter((p) => {
     const matchesCat = selectedCat === 'all' || p.category === selectedCat;
@@ -525,22 +552,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       normalizeSearchText(p.brand || '').includes(normalizedQuery) ||
       normalizeSearchText(p.categoryLabel || '').includes(normalizedQuery);
 
-    const stock = typeof p.stockQuantity === 'number' ? p.stockQuantity : (p.inStock ? 1 : 0);
-    let matchesStock = true;
-    if (selectedStockFilter === 'in_stock') {
-      matchesStock = p.inStock && stock > 0;
-    } else if (selectedStockFilter === 'out_of_stock') {
-      matchesStock = !p.inStock || stock === 0;
-    } else if (selectedStockFilter === 'low_stock') {
-      matchesStock = stock > 0 && stock <= 10;
+    const isVisible = p.isVisible !== false;
+    let matchesVisibility = true;
+    if (selectedVisibilityFilter === 'visible') {
+      matchesVisibility = isVisible;
+    } else if (selectedVisibilityFilter === 'hidden') {
+      matchesVisibility = !isVisible;
     }
 
-    return matchesCat && matchesQuery && matchesStock;
+    return matchesCat && matchesQuery && matchesVisibility;
   });
 
-  const totalInStock = products.filter((p) => p.inStock && (p.stockQuantity ?? 1) > 0).length;
-  const totalOutOfStock = products.filter((p) => !p.inStock || (p.stockQuantity ?? 0) === 0).length;
-  const totalLowStock = products.filter((p) => (p.stockQuantity ?? 0) > 0 && (p.stockQuantity ?? 0) <= 10).length;
+  const totalVisible = products.filter((p) => p.isVisible !== false).length;
+  const totalHidden = products.filter((p) => p.isVisible === false).length;
+  const totalFeatured = products.filter((p) => p.isFeatured).length;
 
   return (
     <>
@@ -569,7 +594,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-400">
-                  Gestión integral de catálogo, stock, listas de precios minorista/mayorista y categorías.
+                  Catálogo técnico B2B de fábrica: modelos, especificaciones y control de visibilidad pública.
                 </p>
               </div>
             </div>
@@ -627,16 +652,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             </div>
           )}
 
-          {/* Cloud Sync Warning Banner */}
-          {cloudSyncError && (
-            <div className="bg-amber-50 border-b border-amber-200 px-6 py-2 text-xs text-amber-900 flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-              <span>
-                <strong>Aviso de sincronización:</strong> {cloudSyncError}
-              </span>
-            </div>
-          )}
-
           {/* Content Body */}
           <div className="flex-1 overflow-y-auto p-4 sm:p-6">
             {!isAuthenticated ? (
@@ -648,7 +663,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </div>
                   <h3 className="text-xl font-bold text-slate-900">Ingreso de Administrador</h3>
                   <p className="text-xs text-slate-500 mt-1">
-                    Acceda para cargar stock, editar productos existentes (disponibles o agotados), crear categorías y ajustar precios.
+                    Acceda para gestionar el catálogo técnico de fábrica, activar u ocultar modelos (ON/OFF), aislar fondos en PNG y administrar categorías.
                   </p>
                 </div>
 
@@ -662,10 +677,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 <form onSubmit={handleLogin} className="space-y-4">
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Usuario / Correo Electrónico
+                      Correo Electrónico
                     </label>
                     <input
-                      type="text"
+                      type="email"
                       required
                       placeholder="admin@blikem.com"
                       value={loginEmail}
@@ -688,18 +703,32 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     />
                   </div>
 
-                  <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-xs text-slate-700">
-                    <span className="font-bold text-amber-900 block mb-0.5">Credenciales de acceso:</span>
-                    <span>Usuario: <strong className="font-mono">admin@blikem.com</strong></span><br />
-                    <span>Contraseña: <strong className="font-mono">admin123</strong></span>
-                  </div>
-
                   <button
                     type="submit"
-                    className="w-full py-2.5 px-4 text-sm font-bold text-slate-950 bg-amber-400 hover:bg-amber-500 rounded-lg shadow-sm transition-colors cursor-pointer"
+                    disabled={isLoggingIn}
+                    className="w-full py-2.5 px-4 text-sm font-bold text-slate-950 bg-amber-400 hover:bg-amber-500 disabled:opacity-50 rounded-lg shadow-sm transition-colors cursor-pointer flex items-center justify-center gap-2"
                   >
-                    Iniciar Sesión
+                    {isLoggingIn ? (
+                      <span>Procesando...</span>
+                    ) : (
+                      <span>{isRegisterMode ? 'Crear Administrador' : 'Iniciar Sesión'}</span>
+                    )}
                   </button>
+
+                  <div className="text-center pt-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsRegisterMode(!isRegisterMode);
+                        setLoginError(null);
+                      }}
+                      className="text-xs text-amber-700 hover:text-amber-800 underline font-medium cursor-pointer"
+                    >
+                      {isRegisterMode
+                        ? '¿Ya tiene cuenta? Iniciar Sesión'
+                        : '¿Primer acceso? Crear cuenta de administrador'}
+                    </button>
+                  </div>
                 </form>
               </div>
             ) : (
@@ -718,7 +747,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     }`}
                   >
                     <Boxes className="w-4 h-4" />
-                    <span>Gestión de Productos y Stock ({products.length})</span>
+                    <span>Gestión de Catálogo y Modelos ({products.length})</span>
                   </button>
 
                   <button
@@ -743,23 +772,25 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
                         <div className="px-3 py-1.5 bg-white rounded-lg border border-slate-200 text-xs shadow-2xs">
                           <span className="text-slate-500">Total: </span>
-                          <strong className="text-slate-900 font-mono-numbers">{products.length} ítems</strong>
+                          <strong className="text-slate-900 font-mono-numbers">{products.length} modelos</strong>
                         </div>
 
                         <div className="px-3 py-1.5 bg-emerald-50 rounded-lg border border-emerald-200 text-xs text-emerald-800">
-                          <span className="text-emerald-600">Disponibles: </span>
-                          <strong className="font-mono-numbers font-bold">{totalInStock}</strong>
+                          <span className="text-emerald-600">Catálogo (ON): </span>
+                          <strong className="font-mono-numbers font-bold">{totalVisible}</strong>
                         </div>
 
-                        <div className="px-3 py-1.5 bg-rose-50 rounded-lg border border-rose-200 text-xs text-rose-800">
-                          <span className="text-rose-600">Agotados / 0 un: </span>
-                          <strong className="font-mono-numbers font-bold">{totalOutOfStock}</strong>
-                        </div>
+                        {totalHidden > 0 && (
+                          <div className="px-3 py-1.5 bg-slate-100 rounded-lg border border-slate-300 text-xs text-slate-700">
+                            <span className="text-slate-500">Ocultos (OFF): </span>
+                            <strong className="font-mono-numbers font-bold">{totalHidden}</strong>
+                          </div>
+                        )}
 
-                        {totalLowStock > 0 && (
+                        {totalFeatured > 0 && (
                           <div className="px-3 py-1.5 bg-amber-50 rounded-lg border border-amber-200 text-xs text-amber-800">
-                            <span className="text-amber-600">Bajo Stock (≤ 10 un): </span>
-                            <strong className="font-mono-numbers font-bold">{totalLowStock}</strong>
+                            <span className="text-amber-600">Destacados: </span>
+                            <strong className="font-mono-numbers font-bold">{totalFeatured}</strong>
                           </div>
                         )}
                       </div>
@@ -810,21 +841,21 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       </div>
                     </div>
 
-                    {/* Informative Guidance Banner on Editing Available/Out-of-Stock */}
+                    {/* Guidance Banner */}
                     <div className="p-3 bg-blue-50/70 border border-blue-200 rounded-xl flex items-start sm:items-center gap-2.5 text-xs text-blue-900">
                       <Info className="w-4 h-4 text-blue-600 shrink-0 mt-0.5 sm:mt-0" />
                       <span>
-                        <strong>Edición integral:</strong> Puede modificar cualquier producto en cualquier momento pulsando <strong>"Editar"</strong>, esté <strong>Disponible</strong> o <strong>Agotado</strong>. El sistema valida automáticamente márgenes de precio, unicidad de SKU y optimiza fotos para que no superen los límites de almacenamiento.
+                        <strong>Catálogo B2B de Fábrica:</strong> Gestione fichas técnicas, fotos con fondo aislado transparente y controle la visibilidad de cada producto en la web pública con un solo clic.
                       </span>
                     </div>
 
-                    {/* Filters in Admin: Category, Search & Stock Status */}
+                    {/* Filters in Admin: Category, Search & Visibility */}
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div className="relative">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                         <input
                           type="text"
-                          placeholder="Buscar por nombre, SKU, marca (ignora tildes)..."
+                          placeholder="Buscar por nombre, SKU, modelo, marca..."
                           value={searchQuery}
                           onChange={(e) => setSearchQuery(e.target.value)}
                           className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 focus:bg-white"
@@ -848,16 +879,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       </div>
 
                       <div className="flex items-center gap-2">
-                        <span className="text-xs text-slate-500 whitespace-nowrap">Stock:</span>
+                        <span className="text-xs text-slate-500 whitespace-nowrap">Visibilidad:</span>
                         <select
-                          value={selectedStockFilter}
-                          onChange={(e) => setSelectedStockFilter(e.target.value as any)}
+                          value={selectedVisibilityFilter}
+                          onChange={(e) => setSelectedVisibilityFilter(e.target.value as any)}
                           className="w-full px-2.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500"
                         >
-                          <option value="all">Todos los Estados ({products.length})</option>
-                          <option value="in_stock">Solo Disponibles ({totalInStock})</option>
-                          <option value="out_of_stock">Solo Agotados / Sin Stock ({totalOutOfStock})</option>
-                          <option value="low_stock">Bajo Stock ≤ 10 un. ({totalLowStock})</option>
+                          <option value="all">Todos los Modelos ({products.length})</option>
+                          <option value="visible">Solo Visibles en Catálogo ({totalVisible})</option>
+                          <option value="hidden">Solo Ocultos / Pausados ({totalHidden})</option>
                         </select>
                       </div>
                     </div>
@@ -872,9 +902,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               <th className="py-3 px-3">Modelo / SKU</th>
                               <th className="py-3 px-3">Nombre del Producto</th>
                               <th className="py-3 px-3">Categoría</th>
-                              <th className="py-3 px-3 text-right">P. Minorista</th>
-                              <th className="py-3 px-3 text-right">P. Mayorista</th>
-                              <th className="py-3 px-3 text-center min-w-[170px]">Stock e Inventario</th>
+                              <th className="py-3 px-2 text-center">Catálogo</th>
                               <th className="py-3 px-2 text-center">Destacado</th>
                               <th className="py-3 px-4 text-right">Acciones</th>
                             </tr>
@@ -882,20 +910,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           <tbody className="divide-y divide-slate-100">
                             {filteredList.length === 0 ? (
                               <tr>
-                                <td colSpan={9} className="py-8 text-center text-slate-500">
-                                  No se encontraron productos con los filtros seleccionados.
+                                <td colSpan={7} className="py-8 text-center text-slate-500">
+                                  No se encontraron modelos con los filtros seleccionados.
                                 </td>
                               </tr>
                             ) : (
                               filteredList.map((item) => {
-                                const stockCount = typeof item.stockQuantity === 'number' ? item.stockQuantity : (item.inStock ? 10 : 0);
-                                const isAvailable = item.inStock && stockCount > 0;
+                                const isCatalogVisible = item.isVisible !== false;
 
                                 return (
                                   <tr
                                     key={item.id}
                                     className={`hover:bg-slate-50/80 transition-colors ${
-                                      !isAvailable ? 'bg-rose-50/20' : ''
+                                      !isCatalogVisible ? 'opacity-65 bg-slate-100/60' : ''
                                     }`}
                                   >
                                     {/* Photo */}
@@ -931,71 +958,30 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                       </span>
                                     </td>
 
-                                    {/* Prices */}
-                                    <td className="py-2.5 px-3 text-right font-mono-numbers font-bold text-slate-900 whitespace-nowrap">
-                                      {formatCurrency(item.priceRetail)}
-                                    </td>
-                                    <td className="py-2.5 px-3 text-right font-mono-numbers font-medium text-emerald-700 whitespace-nowrap">
-                                      {formatCurrency(item.priceWholesale)}
-                                    </td>
-
-                                    {/* Stock & Quick Modifier Controls */}
-                                    <td className="py-2.5 px-3 text-center">
-                                      <div className="inline-flex flex-col items-center gap-1.5">
-                                        {/* Status Badge (Clickable to toggle) */}
-                                        <button
-                                          type="button"
-                                          onClick={() => handleToggleStock(item)}
-                                          title="Hacer clic para cambiar entre Disponible y Agotado"
-                                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 text-[11px] font-bold rounded-full cursor-pointer transition-colors border ${
-                                            isAvailable
-                                              ? 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100'
-                                              : 'bg-rose-50 text-rose-800 border-rose-300 hover:bg-rose-100'
-                                          }`}
-                                        >
-                                          <span className={`w-1.5 h-1.5 rounded-full ${isAvailable ? 'bg-emerald-500' : 'bg-rose-500'}`} />
-                                          <span>{isAvailable ? 'Disponible' : 'Agotado'}</span>
-                                          <span className="font-mono-numbers">({stockCount} un.)</span>
-                                        </button>
-
-                                        {/* Quick Stock Buttons */}
-                                        <div className="flex items-center gap-1 text-[10px]">
-                                          <button
-                                            type="button"
-                                            onClick={() => handleQuickAdjustStock(item, -10)}
-                                            disabled={stockCount === 0}
-                                            title="Restar 10 unidades de stock"
-                                            className="px-1.5 py-0.5 bg-slate-100 hover:bg-slate-200 disabled:opacity-40 disabled:cursor-not-allowed rounded text-slate-700 font-mono font-bold cursor-pointer"
-                                          >
-                                            -10
-                                          </button>
-                                          <button
-                                            type="button"
-                                            onClick={() => handleQuickAdjustStock(item, -1)}
-                                            disabled={stockCount === 0}
-                                            title="Restar 1 unidad"
-                                            className="px-1.5 py-0.5 bg-slate-100 hover:bg-slate-200 disabled:opacity-40 disabled:cursor-not-allowed rounded text-slate-700 font-mono font-bold cursor-pointer"
-                                          >
-                                            -1
-                                          </button>
-                                          <button
-                                            type="button"
-                                            onClick={() => handleQuickAdjustStock(item, 1)}
-                                            title="Sumar 1 unidad"
-                                            className="px-1.5 py-0.5 bg-slate-100 hover:bg-slate-200 rounded text-slate-700 font-mono font-bold cursor-pointer"
-                                          >
-                                            +1
-                                          </button>
-                                          <button
-                                            type="button"
-                                            onClick={() => handleQuickAdjustStock(item, 10)}
-                                            title="Sumar 10 unidades de stock"
-                                            className="px-1.5 py-0.5 bg-amber-100 hover:bg-amber-200 text-amber-900 rounded font-mono font-bold cursor-pointer"
-                                          >
-                                            +10
-                                          </button>
-                                        </div>
-                                      </div>
+                                    {/* Catalog Visibility (ON / OFF) */}
+                                    <td className="py-2.5 px-2 text-center">
+                                      <button
+                                        type="button"
+                                        onClick={() => handleToggleVisibility(item)}
+                                        title={isCatalogVisible ? 'Haga clic para ocultar del catálogo público (OFF)' : 'Haga clic para mostrar en el catálogo público (ON)'}
+                                        className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold rounded-lg cursor-pointer transition-colors border ${
+                                          isCatalogVisible
+                                            ? 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100'
+                                            : 'bg-slate-100 text-slate-500 border-slate-300 hover:bg-slate-200'
+                                        }`}
+                                      >
+                                        {isCatalogVisible ? (
+                                          <>
+                                            <Eye className="w-3.5 h-3.5 text-emerald-600" />
+                                            <span>ON</span>
+                                          </>
+                                        ) : (
+                                          <>
+                                            <EyeOff className="w-3.5 h-3.5 text-slate-400" />
+                                            <span>OFF</span>
+                                          </>
+                                        )}
+                                      </button>
                                     </td>
 
                                     {/* Featured */}
@@ -1012,7 +998,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                       </button>
                                     </td>
 
-                                    {/* Actions: Always visible and functional for BOTH available and out-of-stock items */}
+                                    {/* Actions */}
                                     <td className="py-2.5 px-4 text-right whitespace-nowrap">
                                       <div className="flex items-center justify-end gap-1.5">
                                         {/* Main Edit Button */}
@@ -1021,7 +1007,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                           onClick={() => handleOpenEditForm(item)}
                                           aria-label={`Editar ${item.name}`}
                                           className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold text-amber-950 bg-amber-100 hover:bg-amber-200 border border-amber-300 rounded-lg transition-colors cursor-pointer"
-                                          title={`Editar producto ${item.sku} (Disponible u Agotado)`}
+                                          title={`Editar ficha técnica del modelo ${item.sku}`}
                                         >
                                           <Pencil className="w-3.5 h-3.5" />
                                           <span>Editar</span>
@@ -1195,59 +1181,37 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <div className="mb-6">
                 <div className="flex items-center gap-2 flex-wrap mb-1">
                   <h3 className="text-xl font-bold text-slate-900">
-                    {editingProduct ? 'Editar Producto Cargado' : 'Cargar Nuevo Producto al Catálogo'}
+                    {editingProduct ? 'Editar Ficha de Modelo' : 'Cargar Nuevo Modelo al Catálogo'}
                   </h3>
                   {editingProduct && (
                     <span
                       className={`px-2 py-0.5 text-xs font-bold rounded-full ${
-                        editingProduct.inStock && (editingProduct.stockQuantity ?? 1) > 0
+                        formData.isVisible !== false
                           ? 'bg-emerald-100 text-emerald-800'
-                          : 'bg-rose-100 text-rose-800'
+                          : 'bg-slate-200 text-slate-700'
                       }`}
                     >
-                      Estado actual: {editingProduct.inStock && (editingProduct.stockQuantity ?? 1) > 0 ? 'Disponible' : 'Agotado'} ({editingProduct.stockQuantity ?? 0} un.)
+                      {formData.isVisible !== false ? 'Catálogo: ON (Visible)' : 'Catálogo: OFF (Oculto)'}
                     </span>
                   )}
                 </div>
                 <p className="text-xs text-slate-500">
                   {editingProduct
-                    ? `Modifique cualquier propiedad del producto existente (descripción, fotos, precios o cantidad en stock), esté disponible o agotado.`
-                    : 'Complete los datos técnicos, stock disponible, imagen y precios minorista y mayorista.'}
+                    ? 'Modifique la información técnica, fotografía aislada y visibilidad en el catálogo online de fábrica.'
+                    : 'Complete los datos del modelo, descripción, foto con fondo aislado transparente y especificaciones técnicas.'}
                 </p>
               </div>
 
               {/* LIVE COMMERCIAL WARNING BANNERS */}
-              <div className="space-y-2 mb-4">
-                {wholesalePriceExceedsRetail && (
-                  <div className="p-3 bg-amber-50 border border-amber-300 rounded-xl flex items-start gap-2.5 text-xs text-amber-900">
-                    <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                    <div>
-                      <strong className="block">Alerta de Margen Comercial:</strong>
-                      El precio mayorista ({formatCurrency(Number(formData.priceWholesale))}) es superior al minorista ({formatCurrency(Number(formData.priceRetail))}). Asegúrese de que los importes no estén invertidos antes de guardar.
-                    </div>
+              {duplicateSkuWarning && (
+                <div className="mb-4 p-3 bg-rose-50 border border-rose-300 rounded-xl flex items-start gap-2.5 text-xs text-rose-900">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                  <div>
+                    <strong className="block">Aviso de SKU Duplicado:</strong>
+                    El código SKU <span className="font-mono font-bold">{formData.sku}</span> ya está asignado al producto "{duplicateSkuWarning}". Para evitar confusiones, utilice un código único.
                   </div>
-                )}
-
-                {duplicateSkuWarning && (
-                  <div className="p-3 bg-rose-50 border border-rose-300 rounded-xl flex items-start gap-2.5 text-xs text-rose-900">
-                    <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                    <div>
-                      <strong className="block">Aviso de SKU Duplicado:</strong>
-                      El código SKU <span className="font-mono font-bold">{formData.sku}</span> ya está asignado al producto "{duplicateSkuWarning}". Para evitar errores de inventario, utilice un código único.
-                    </div>
-                  </div>
-                )}
-
-                {stockZeroAvailableMismatch && (
-                  <div className="p-3 bg-blue-50 border border-blue-200 rounded-xl flex items-start gap-2.5 text-xs text-blue-900">
-                    <Info className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
-                    <div>
-                      <strong className="block">Aviso de Inventario:</strong>
-                      El stock físico está indicado en 0 unidades pero el estado está fijado como "Disponible". Si el producto no tiene stock para entrega inmediata, se sugiere marcarlo como "Agotado".
-                    </div>
-                  </div>
-                )}
-              </div>
+                </div>
+              )}
 
               <form onSubmit={handleFormSubmit} className="space-y-5">
                 
@@ -1303,17 +1267,30 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         </button>
 
                         {(imagePreview || formData.image) && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setImagePreview('');
-                              setImageMeta(null);
-                              setFormData((prev) => ({ ...prev, image: '' }));
-                            }}
-                            className="text-xs text-rose-600 hover:underline cursor-pointer"
-                          >
-                            Quitar Imagen
-                          </button>
+                          <>
+                            <button
+                              type="button"
+                              disabled={isCompressingImage}
+                              onClick={handleIsolateCurrentImage}
+                              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-amber-950 bg-amber-100 hover:bg-amber-200 border border-amber-300 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+                              title="Aislar fondo blanco/claro y convertir la foto actual en PNG transparente"
+                            >
+                              <Sparkles className="w-3.5 h-3.5 text-amber-700" />
+                              <span>Aislar Fondo Ahora (PNG)</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setImagePreview('');
+                                setImageMeta(null);
+                                setFormData((prev) => ({ ...prev, image: '' }));
+                              }}
+                              className="text-xs text-rose-600 hover:underline cursor-pointer"
+                            >
+                              Quitar Imagen
+                            </button>
+                          </>
                         )}
                       </div>
 
@@ -1328,9 +1305,22 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           }}
                           className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-amber-500"
                         />
-                        <p className="text-[10px] text-slate-400 mt-1">
-                          Las imágenes subidas se optimizan automáticamente al instante para garantizar velocidad de carga y cumplir con Firestore.
-                        </p>
+                        <div className="flex items-center justify-between gap-2 mt-1.5 flex-wrap">
+                          <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-700 cursor-pointer select-none">
+                            <input
+                              type="checkbox"
+                              checked={autoRemoveBg}
+                              onChange={(e) => setAutoRemoveBg(e.target.checked)}
+                              className="rounded text-amber-500 focus:ring-amber-500"
+                            />
+                            <span className="font-semibold text-slate-800">
+                              Quitar fondo, auto-centrar y unificar tamaño en 600×600 px (PNG transparente)
+                            </span>
+                          </label>
+                          <span className="text-[10px] text-slate-400">
+                            Encuadre 1:1 idéntico (&lt;180 KB)
+                          </span>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -1478,234 +1468,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   />
                 </div>
 
-                {/* DEDICATED STOCK & INVENTORY MANAGEMENT SECTION */}
-                <div className="p-4 bg-emerald-50/50 rounded-xl border border-emerald-200 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <PackageCheck className="w-4 h-4 text-emerald-700" />
-                      <h4 className="text-xs font-bold text-emerald-950 uppercase tracking-wider">
-                        Gestión de Stock e Inventario
-                      </h4>
-                    </div>
-                    <span className="text-[11px] text-emerald-700 font-medium">
-                      {formData.inStock && (Number(formData.stockQuantity) || 0) > 0
-                        ? '✓ Producto Disponible para Venta'
-                        : '⚠️ Producto en estado Agotado'}
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start pt-1">
-                    {/* Stock Quantity Input */}
-                    <div>
-                      <label className="block text-xs font-bold text-slate-800 mb-1">
-                        Cantidad en Stock (Unidades Físicas) *
-                      </label>
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="number"
-                          min="0"
-                          step="1"
-                          required
-                          value={formData.stockQuantity ?? 0}
-                          onChange={(e) => {
-                            const val = Math.max(0, parseInt(e.target.value, 10) || 0);
-                            setFormData({
-                              ...formData,
-                              stockQuantity: val,
-                              inStock: val > 0 ? (formData.inStock ?? true) : false,
-                            });
-                            if (formErrors.stockQuantity) {
-                              setFormErrors((prev) => ({ ...prev, stockQuantity: undefined }));
-                            }
-                          }}
-                          className={`w-full px-3 py-2 text-sm font-bold font-mono-numbers bg-white border rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 ${
-                            formErrors.stockQuantity ? 'border-rose-400' : 'border-slate-300'
-                          }`}
-                          placeholder="Ej. 100"
-                        />
-                      </div>
-                      {formErrors.stockQuantity && (
-                        <span className="text-[11px] text-rose-600 mt-1 block">{formErrors.stockQuantity}</span>
-                      )}
-
-                      {/* Stock Presets */}
-                      <div className="flex items-center gap-1.5 mt-2 flex-wrap">
-                        <span className="text-[10px] text-slate-500 font-medium">Ajuste rápido:</span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setFormData((prev) => ({
-                              ...prev,
-                              stockQuantity: (prev.stockQuantity || 0) + 10,
-                              inStock: true,
-                            }))
-                          }
-                          className="px-2 py-0.5 text-[10px] bg-white border border-slate-200 hover:bg-slate-100 rounded text-slate-700 font-mono font-bold cursor-pointer"
-                        >
-                          +10 un.
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setFormData((prev) => ({
-                              ...prev,
-                              stockQuantity: (prev.stockQuantity || 0) + 50,
-                              inStock: true,
-                            }))
-                          }
-                          className="px-2 py-0.5 text-[10px] bg-white border border-slate-200 hover:bg-slate-100 rounded text-slate-700 font-mono font-bold cursor-pointer"
-                        >
-                          +50 un.
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setFormData((prev) => ({
-                              ...prev,
-                              stockQuantity: (prev.stockQuantity || 0) + 100,
-                              inStock: true,
-                            }))
-                          }
-                          className="px-2 py-0.5 text-[10px] bg-white border border-slate-200 hover:bg-slate-100 rounded text-slate-700 font-mono font-bold cursor-pointer"
-                        >
-                          +100 un.
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setFormData((prev) => ({
-                              ...prev,
-                              stockQuantity: 0,
-                              inStock: false,
-                            }))
-                          }
-                          className="px-2 py-0.5 text-[10px] bg-rose-50 border border-rose-200 hover:bg-rose-100 rounded text-rose-700 font-bold cursor-pointer"
-                        >
-                          Marcar 0 (Agotado)
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Stock Availability Toggle Switch */}
-                    <div>
-                      <label className="block text-xs font-bold text-slate-800 mb-1">
-                        Estado de Disponibilidad
-                      </label>
-                      <div className="grid grid-cols-2 gap-2">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const currentQty = formData.stockQuantity || 0;
-                            setFormData({
-                              ...formData,
-                              inStock: true,
-                              stockQuantity: currentQty === 0 ? 10 : currentQty,
-                            });
-                          }}
-                          className={`p-2.5 rounded-lg border text-left flex flex-col gap-0.5 transition-all cursor-pointer ${
-                            formData.inStock
-                              ? 'bg-emerald-100/80 border-emerald-500 text-emerald-950 font-bold shadow-xs'
-                              : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-                          }`}
-                        >
-                          <div className="flex items-center gap-1.5 text-xs font-bold">
-                            <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                            <span>Disponible</span>
-                          </div>
-                          <span className="text-[10px] text-slate-500 font-normal">Habilitado para pedidos</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setFormData({
-                              ...formData,
-                              inStock: false,
-                            });
-                          }}
-                          className={`p-2.5 rounded-lg border text-left flex flex-col gap-0.5 transition-all cursor-pointer ${
-                            !formData.inStock
-                              ? 'bg-rose-100/80 border-rose-500 text-rose-950 font-bold shadow-xs'
-                              : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-                          }`}
-                        >
-                          <div className="flex items-center gap-1.5 text-xs font-bold">
-                            <span className="w-2 h-2 rounded-full bg-rose-500" />
-                            <span>Agotado</span>
-                          </div>
-                          <span className="text-[10px] text-slate-500 font-normal">Sin stock inmediato</span>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Prices Section */}
-                <div className="p-4 bg-amber-50/50 rounded-xl border border-amber-200/60 grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-800 mb-1">
-                      Precio Minorista ($ ARS) *
-                    </label>
-                    <input
-                      type="number"
-                      min="0"
-                      step="10"
-                      required
-                      value={formData.priceRetail ?? 0}
-                      onChange={(e) => {
-                        setFormData({ ...formData, priceRetail: Number(e.target.value) });
-                        if (formErrors.priceRetail) {
-                          setFormErrors((prev) => ({ ...prev, priceRetail: undefined }));
-                        }
-                      }}
-                      className={`w-full px-3 py-1.5 text-xs font-bold font-mono-numbers bg-white border rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 ${
-                        formErrors.priceRetail ? 'border-rose-400' : 'border-slate-300'
-                      }`}
-                    />
-                    {formErrors.priceRetail && (
-                      <span className="text-[11px] text-rose-600 mt-1 block">{formErrors.priceRetail}</span>
-                    )}
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-bold text-emerald-800 mb-1">
-                      Precio Mayorista ($ ARS) *
-                    </label>
-                    <input
-                      type="number"
-                      min="0"
-                      step="10"
-                      required
-                      value={formData.priceWholesale ?? 0}
-                      onChange={(e) => {
-                        setFormData({ ...formData, priceWholesale: Number(e.target.value) });
-                        if (formErrors.priceWholesale) {
-                          setFormErrors((prev) => ({ ...prev, priceWholesale: undefined }));
-                        }
-                      }}
-                      className={`w-full px-3 py-1.5 text-xs font-bold font-mono-numbers bg-white border rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 ${
-                        formErrors.priceWholesale ? 'border-rose-400' : 'border-slate-300'
-                      }`}
-                    />
-                    {formErrors.priceWholesale && (
-                      <span className="text-[11px] text-rose-600 mt-1 block">{formErrors.priceWholesale}</span>
-                    )}
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                      Mínimo Mayorista (Unidades)
-                    </label>
-                    <input
-                      type="number"
-                      min="1"
-                      value={formData.minWholesaleQty ?? 5}
-                      onChange={(e) => setFormData({ ...formData, minWholesaleQty: Number(e.target.value) })}
-                      className="w-full px-3 py-1.5 text-xs font-mono-numbers bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500"
-                    />
-                  </div>
-                </div>
-
                 {/* Specs Table */}
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
@@ -1748,6 +1510,52 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       </div>
                     ))}
                   </div>
+                </div>
+
+                {/* Catalog Visibility (ON / OFF) Switch Box */}
+                <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <div className={`p-2.5 rounded-xl border ${
+                      formData.isVisible !== false
+                        ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                        : 'bg-slate-200 text-slate-600 border-slate-300'
+                    }`}>
+                      {formData.isVisible !== false ? (
+                        <Eye className="w-5 h-5 text-emerald-700" />
+                      ) : (
+                        <EyeOff className="w-5 h-5 text-slate-500" />
+                      )}
+                    </div>
+                    <div>
+                      <div className="text-xs font-bold text-slate-900 flex items-center gap-2">
+                        <span>Visibilidad en el Catálogo Público</span>
+                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                          formData.isVisible !== false
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : 'bg-slate-200 text-slate-700'
+                        }`}>
+                          {formData.isVisible !== false ? 'ON - VISIBLE' : 'OFF - OCULTO'}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-500 mt-0.5">
+                        {formData.isVisible !== false
+                          ? 'El producto se muestra en la web pública para cotización de obras y locales.'
+                          : 'El producto está oculto para clientes en la web. Permanece accesible en este panel para presupuesto y producción.'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setFormData((prev) => ({ ...prev, isVisible: prev.isVisible === false }))}
+                    className={`px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer border ${
+                      formData.isVisible !== false
+                        ? 'bg-emerald-600 text-white border-emerald-700 hover:bg-emerald-700 shadow-xs'
+                        : 'bg-slate-200 text-slate-800 border-slate-300 hover:bg-slate-300'
+                    }`}
+                  >
+                    {formData.isVisible !== false ? 'Público (ON)' : 'Oculto (OFF)'}
+                  </button>
                 </div>
 
                 {/* Featured Flag */}

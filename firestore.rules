@@ -10,13 +10,18 @@ service cloud.firestore {
       return data.name is string && data.name.size() > 0 && data.name.size() <= 200
         && data.sku is string && data.sku.size() > 0 && data.sku.size() <= 50
         && data.category is string && data.category.size() > 0 && data.category.size() <= 100
-        && data.priceRetail is number && data.priceRetail >= 0
-        && data.priceWholesale is number && data.priceWholesale >= 0
-        && (!('stockQuantity' in data) || (data.stockQuantity is number && data.stockQuantity >= 0));
+        && (!('priceRetail' in data) || (data.priceRetail is number && data.priceRetail >= 0))
+        && (!('priceWholesale' in data) || (data.priceWholesale is number && data.priceWholesale >= 0))
+        && (!('stockQuantity' in data) || (data.stockQuantity is number && data.stockQuantity >= 0))
+        && (!('isVisible' in data) || data.isVisible is bool);
     }
 
     function isValidCategory(data) {
       return data.name is string && data.name.size() > 0 && data.name.size() <= 100;
+    }
+
+    function isAuthenticated() {
+      return request.auth != null;
     }
 
     // Default deny
@@ -27,22 +32,23 @@ service cloud.firestore {
     // Products catalog
     match /products/{productId} {
       allow read: if true;
-      allow create: if isValidId(productId) && isValidProduct(request.resource.data);
-      allow update: if isValidId(productId) && isValidProduct(request.resource.data);
-      allow delete: if isValidId(productId);
+      allow create: if isAuthenticated() && isValidId(productId) && isValidProduct(request.resource.data);
+      allow update: if isAuthenticated() && isValidId(productId) && isValidProduct(request.resource.data);
+      allow delete: if isAuthenticated() && isValidId(productId);
     }
 
     // Categories
     match /categories/{categoryId} {
       allow read: if true;
-      allow create: if isValidId(categoryId) && isValidCategory(request.resource.data);
-      allow update: if isValidId(categoryId) && isValidCategory(request.resource.data);
-      allow delete: if isValidId(categoryId);
+      allow create: if isAuthenticated() && isValidId(categoryId) && isValidCategory(request.resource.data);
+      allow update: if isAuthenticated() && isValidId(categoryId) && isValidCategory(request.resource.data);
+      allow delete: if isAuthenticated() && isValidId(categoryId);
     }
 
     // Connection testing
     match /test/{docId} {
-      allow read, write: if true;
+      allow read: if true;
+      allow write: if isAuthenticated();
     }
   }
 }

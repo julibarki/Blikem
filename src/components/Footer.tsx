@@ -1,5 +1,5 @@
 import React from 'react';
-import { Zap, ShieldCheck, ArrowUp, Lock } from 'lucide-react';
+import { ShieldCheck, ArrowUp, Lock } from 'lucide-react';
 import { WHATSAPP_DISPLAY_PHONE, getWhatsAppUrl } from '../constants/contact';
 
 interface FooterProps {
@@ -18,14 +18,17 @@ export const Footer: React.FC<FooterProps> = ({ onOpenAdmin }) => {
           
           {/* Brand info */}
           <div className="lg:col-span-2 space-y-4">
-            <div className="flex items-center gap-2.5 text-xl font-black tracking-tight text-white">
-              <span className="flex items-center justify-center w-8 h-8 rounded-lg bg-amber-500 text-slate-950 font-black">
-                <Zap className="w-4 h-4 fill-slate-950 stroke-slate-950" />
-              </span>
-              <span>BLIKEM</span>
+            <div className="flex items-center">
+              <div className="inline-flex items-center px-3 py-1.5 rounded-lg bg-amber-400 shadow-xs">
+                <img
+                  src="/images/blikem_logo_dark.png"
+                  alt="Blikem"
+                  className="h-7 w-auto object-contain"
+                />
+              </div>
             </div>
             <p className="text-xs text-slate-400 leading-relaxed max-w-sm">
-              Distribuidor mayorista y minorista de materiales eléctricos, iluminación LED e insumos de electrónica. Asesoramiento técnico personalizado en proyectos residenciales, comerciales e industriales.
+              Fabricantes directos de materiales eléctricos, iluminación LED e ingeniería de producto. Venta exclusiva a locales de iluminación y electricidad, obras y proyectos de mediano y gran alcance.
             </p>
             <div className="flex items-center gap-3 text-xs text-slate-300">
               <ShieldCheck className="w-4 h-4 text-amber-400 shrink-0" />
@@ -41,27 +44,27 @@ export const Footer: React.FC<FooterProps> = ({ onOpenAdmin }) => {
             <ul className="space-y-2 text-xs">
               <li>
                 <a href="#productos" className="hover:text-amber-400 transition-colors">
-                  Llaves de Luz y Bastidores
+                  Paneles LED Cuadrados 2 en 1 (10W a 30W)
                 </a>
               </li>
               <li>
                 <a href="#productos" className="hover:text-amber-400 transition-colors">
-                  Térmicas y Disyuntores DIN
+                  Paneles LED Redondos 2 en 1 (10W a 30W)
                 </a>
               </li>
               <li>
                 <a href="#productos" className="hover:text-amber-400 transition-colors">
-                  Iluminación LED y Paneles
+                  Paneles LED 60x60 y 120x30 40W
                 </a>
               </li>
               <li>
                 <a href="#productos" className="hover:text-amber-400 transition-colors">
-                  Cables y Conductores IRAM
+                  Marcos Sobrepuestos 60x60 y 300x1200
                 </a>
               </li>
               <li>
                 <a href="#productos" className="hover:text-amber-400 transition-colors">
-                  Sensores y Domótica
+                  Reflectores LED IP65 Exterior (20W y 30W)
                 </a>
               </li>
             </ul>
@@ -80,7 +83,7 @@ export const Footer: React.FC<FooterProps> = ({ onOpenAdmin }) => {
               </li>
               <li>
                 <a href="#asesoramiento" className="hover:text-amber-400 transition-colors">
-                  Cálculo Lumínico Computarizado
+                  Ingeniería & Cómputos de Obra
                 </a>
               </li>
               <li>
@@ -104,17 +107,13 @@ export const Footer: React.FC<FooterProps> = ({ onOpenAdmin }) => {
           {/* Column: Contacto rápido */}
           <div className="space-y-3">
             <h4 className="text-xs font-bold uppercase tracking-wider text-slate-200">
-              Contacto Comercial
+              Canales Directos
             </h4>
-            <ul className="space-y-2 text-xs text-slate-400">
+            <ul className="space-y-2.5 text-xs text-slate-400">
               <li>
-                <span className="block text-slate-200 font-semibold">Atención Telefónica:</span>
-                +54 (11) 4567-8900
-              </li>
-              <li>
-                <span className="block text-slate-200 font-semibold">WhatsApp Oficial:</span>
+                <span className="block text-slate-200 font-semibold mb-0.5">WhatsApp Técnico / Cotizaciones:</span>
                 <a
-                  href={getWhatsAppUrl('Hola Blikem, quisiera realizar una consulta')}
+                  href={getWhatsAppUrl('Hola Blikem, quisiera solicitar cotización de fábrica para mi local/proyecto.')}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-amber-400 hover:text-amber-300 transition-colors inline-flex items-center gap-1 font-medium"
@@ -123,18 +122,32 @@ export const Footer: React.FC<FooterProps> = ({ onOpenAdmin }) => {
                 </a>
               </li>
               <li>
-                <span className="block text-slate-200 font-semibold">Email:</span>
-                ventas@blikem.com.ar
+                <span className="block text-slate-200 font-semibold mb-0.5">Email Obras y Locales:</span>
+                <a
+                  href="mailto:ventas@blikem.com.ar"
+                  className="text-slate-300 hover:text-amber-400 transition-colors"
+                >
+                  ventas@blikem.com.ar
+                </a>
+              </li>
+              <li>
+                <span className="block text-slate-200 font-semibold mb-0.5">Email Dirección Técnica:</span>
+                <a
+                  href="mailto:proyectos@blikem.com.ar"
+                  className="text-slate-300 hover:text-amber-400 transition-colors"
+                >
+                  proyectos@blikem.com.ar
+                </a>
               </li>
             </ul>
           </div>
 
         </div>
 
-        {/* Bottom Bar with exact requested copyright */}
+        {/* Bottom Bar with direct factory copyright */}
         <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4">
           <p className="text-xs text-slate-400 text-center sm:text-left leading-relaxed">
-            Copyright © 2023 Blikem -Materiales Eléctricos - Distribuidor Mayorista y Minorista en Electricidad e Iluminación- Todos los derechos reservados.
+            Copyright © {new Date().getFullYear()} Blikem - Fabricantes Directos de Materiales Eléctricos e Iluminación - Venta Exclusiva a Locales y Obras - Todos los derechos reservados.
           </p>
 
           <div className="flex items-center gap-3 shrink-0">

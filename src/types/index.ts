@@ -19,14 +19,15 @@ export interface Product {
     label: string;
     value: string;
   }[];
-  priceRetail: number;
-  priceWholesale: number;
+  priceRetail?: number;
+  priceWholesale?: number;
   image: string;
   fallbackGradient: string;
-  inStock: boolean;
-  stockQuantity: number;
-  minWholesaleQty: number;
+  inStock?: boolean;
+  stockQuantity?: number;
+  minWholesaleQty?: number;
   isFeatured?: boolean;
+  isVisible?: boolean;
 }
 
 export interface CartItem {
@@ -42,5 +43,5 @@ export interface ProjectAdviceForm {
   projectType: 'residencial' | 'comercial' | 'industrial' | 'iluminacion' | 'otro';
   stage: 'anteproyecto' | 'en_obra' | 'remodelacion' | 'mantenimiento';
   details: string;
-  needsLuminaryCalculation: boolean;
+  needsLuminaryCalculation?: boolean;
 }

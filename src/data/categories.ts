@@ -2,33 +2,27 @@ import { CategoryItem } from '../types';
 
 export const INITIAL_CATEGORIES: CategoryItem[] = [
   {
-    id: 'switches',
-    name: 'Llaves y Tomas',
-    description: 'Bastidores, módulos, interruptores de 1 y 2 puntos, tomacorrientes y placas decorativas.',
+    id: 'paneles-2en1',
+    name: 'Paneles LED 2 en 1',
+    description: 'Plafones LED cuadrados y redondos con sistema dual (embutir y superficial) de 10W, 18W, 24W y 30W.',
     order: 1,
   },
   {
-    id: 'protection',
-    name: 'Protección DIN',
-    description: 'Interruptores termomagnéticos, disyuntores diferenciales, protectores de tensión y cajas.',
+    id: 'lighting',
+    name: 'Paneles 60x60 y 120x30',
+    description: 'Paneles arquitectónicos de 40W (3600 lm) para oficinas, locales comerciales y grandes superficies.',
     order: 2,
   },
   {
-    id: 'lighting',
-    name: 'Iluminación LED',
-    description: 'Paneles de embutir, plafones, campanas industriales highbay, proyectores y lámparas.',
+    id: 'reflectores',
+    name: 'Reflectores LED IP65',
+    description: 'Proyectores estancos de exterior de 20W y 30W en luz fría 6500K de alta eficiencia.',
     order: 3,
   },
   {
-    id: 'cabling',
-    name: 'Conductores y Cables',
-    description: 'Cables unipolares y subterráneos de cobre electrolítico normalizados IRAM.',
+    id: 'marcos',
+    name: 'Marcos y Accesorios',
+    description: 'Marcos de aluminio blanco para montaje sobrepuesto de paneles LED 60x60 y 300x1200 sin cielorraso.',
     order: 4,
-  },
-  {
-    id: 'automation',
-    name: 'Domótica y Electrónica',
-    description: 'Sensores de movimiento, fotocélulas crepusculares, dimmers y módulos inteligentes.',
-    order: 5,
   },
 ];

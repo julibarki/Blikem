@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "deploy": "vite build && rm -rf /tmp/gh_pages_deploy && mkdir -p /tmp/gh_pages_deploy && cp -R dist/. /tmp/gh_pages_deploy/ && cd /tmp/gh_pages_deploy && git init -b gh-pages && git add -A && git commit -m 'Deploy production build' && git push -f $(git -C \"$OLDPWD\" remote get-url origin) gh-pages"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

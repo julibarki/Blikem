@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Lightbulb, Wrench, CheckCircle2, MessageSquare, Mail, Send, Clock, FileText, UserCheck } from 'lucide-react';
 import { ProjectAdviceForm, Product } from '../types';
-import { getWhatsAppUrl } from '../constants/contact';
+import { CONTACT_EMAIL, getWhatsAppUrl } from '../constants/contact';
 
 interface PersonalizedAdviceProps {
   products?: Product[];
@@ -49,7 +49,7 @@ export const PersonalizedAdvice: React.FC<PersonalizedAdviceProps> = () => {
     `Hola Blikem Fábrica! Mi nombre es ${formState.name}${formState.company ? ` (${formState.company})` : ''}. Quisiera solicitar asesoramiento técnico para un proyecto de tipo ${formState.projectType} en etapa ${formState.stage}. Detalle: ${formState.details || 'Requiero asesoramiento integral de obra'}`
   );
 
-  const mailtoAdviceUrl = `mailto:proyectos@blikem.com.ar?subject=${encodeURIComponent(
+  const mailtoAdviceUrl = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(
     `Ingeniería y Cómputo de Obra - ${formState.company || formState.name}`
   )}&body=${encodeURIComponent(
     `Nombre: ${formState.name}\nEmpresa / Local: ${formState.company || '-'}\nEmail: ${formState.email}\nTeléfono: ${formState.phone}\nTipo de Proyecto: ${formState.projectType}\nEtapa: ${formState.stage}\n\nDetalle del requerimiento:\n${formState.details}`

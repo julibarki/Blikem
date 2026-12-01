@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Phone, Mail, MessageSquare, Send, CheckCircle2 } from 'lucide-react';
-import { WHATSAPP_DISPLAY_PHONE, getWhatsAppUrl } from '../constants/contact';
+import { CONTACT_EMAIL, WHATSAPP_DISPLAY_PHONE, getWhatsAppUrl } from '../constants/contact';
 
 export const ContactSection: React.FC = () => {
   const [name, setName] = useState('');
@@ -24,7 +24,7 @@ export const ContactSection: React.FC = () => {
     `Hola Blikem Fábrica! Mi nombre es ${name} (${email}). Consulta: ${message}`
   );
 
-  const mailtoDirectUrl = `mailto:ventas@blikem.com.ar?subject=${encodeURIComponent(
+  const mailtoDirectUrl = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(
     `Consulta Comercial B2B - ${name}`
   )}&body=${encodeURIComponent(`Nombre / Empresa: ${name}\nEmail: ${email}\n\nConsulta:\n${message}`)}`;
 
@@ -80,17 +80,14 @@ export const ContactSection: React.FC = () => {
                   <Mail className="w-5 h-5" />
                 </div>
                 <div>
-                  <div className="text-xs font-semibold text-slate-400 uppercase">Correos Electrónicos Oficiales</div>
+                  <div className="text-xs font-semibold text-slate-400 uppercase">Correo Electrónico Oficial</div>
                   <div className="text-sm font-bold text-slate-900 mt-0.5">
-                    <a href="mailto:ventas@blikem.com.ar" className="hover:text-amber-600 transition-colors">
-                      ventas@blikem.com.ar
+                    <a href={`mailto:${CONTACT_EMAIL}`} className="hover:text-amber-600 transition-colors">
+                      {CONTACT_EMAIL}
                     </a>
                   </div>
                   <div className="text-xs text-slate-500 mt-0.5">
-                    <a href="mailto:proyectos@blikem.com.ar" className="hover:text-amber-600 transition-colors">
-                      proyectos@blikem.com.ar
-                    </a>{' '}
-                    (Ingeniería y Cómputos para Obra)
+                    Ventas, Locales, Obras y Asesoramiento Técnico
                   </div>
                 </div>
               </div>

@@ -1,6 +1,6 @@
 import React from 'react';
 import { ShieldCheck, ArrowUp, Lock } from 'lucide-react';
-import { WHATSAPP_DISPLAY_PHONE, getWhatsAppUrl } from '../constants/contact';
+import { CONTACT_EMAIL, WHATSAPP_DISPLAY_PHONE, getWhatsAppUrl } from '../constants/contact';
 
 interface FooterProps {
   onOpenAdmin?: () => void;
@@ -122,21 +122,12 @@ export const Footer: React.FC<FooterProps> = ({ onOpenAdmin }) => {
                 </a>
               </li>
               <li>
-                <span className="block text-slate-200 font-semibold mb-0.5">Email Obras y Locales:</span>
+                <span className="block text-slate-200 font-semibold mb-0.5">Email Oficial:</span>
                 <a
-                  href="mailto:ventas@blikem.com.ar"
+                  href={`mailto:${CONTACT_EMAIL}`}
                   className="text-slate-300 hover:text-amber-400 transition-colors"
                 >
-                  ventas@blikem.com.ar
-                </a>
-              </li>
-              <li>
-                <span className="block text-slate-200 font-semibold mb-0.5">Email Dirección Técnica:</span>
-                <a
-                  href="mailto:proyectos@blikem.com.ar"
-                  className="text-slate-300 hover:text-amber-400 transition-colors"
-                >
-                  proyectos@blikem.com.ar
+                  {CONTACT_EMAIL}
                 </a>
               </li>
             </ul>

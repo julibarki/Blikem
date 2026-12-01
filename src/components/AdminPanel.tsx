@@ -78,7 +78,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [loginPassword, setLoginPassword] = useState('');
   const [loginError, setLoginError] = useState<string | null>(null);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
-  const [isRegisterMode, setIsRegisterMode] = useState(false);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
@@ -190,49 +189,28 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       cleanEmail === 'admin@blikem.com.ar' ||
       cleanEmail.endsWith('@blikem.com') ||
       cleanEmail.endsWith('@blikem.com.ar');
-    const isValidMasterPass =
-      cleanPass === 'admin123' ||
-      cleanPass === 'blikem123' ||
-      cleanPass === 'blikem2026';
+    const isValidMasterPass = cleanPass === 'blikem2026';
 
-    if (isAdminEmail && isValidMasterPass) {
-      const targetEmail = cleanEmail.includes('@') ? cleanEmail : 'admin@blikem.com';
-      try {
-        await signInWithEmailAndPassword(auth, targetEmail, cleanPass);
-      } catch {
-        try {
-          await createUserWithEmailAndPassword(auth, targetEmail, cleanPass);
-        } catch {
-          // Gracefully fallback to local authenticated session
-        }
-      }
-      setIsAuthenticated(true);
-      sessionStorage.setItem('blikem_admin_auth', 'true');
-      setLoginError(null);
+    if (!isAdminEmail || !isValidMasterPass) {
+      setLoginError('Contraseña o correo electrónico incorrectos.');
       setIsLoggingIn(false);
       return;
     }
 
-    const targetEmail = cleanEmail === 'admin' ? 'admin@blikem.com' : loginEmail.trim();
-
+    const targetEmail = cleanEmail.includes('@') ? cleanEmail : 'admin@blikem.com';
     try {
-      if (isRegisterMode) {
-        await createUserWithEmailAndPassword(auth, targetEmail, loginPassword);
-      } else {
-        await signInWithEmailAndPassword(auth, targetEmail, loginPassword);
+      await signInWithEmailAndPassword(auth, targetEmail, cleanPass);
+    } catch {
+      try {
+        await createUserWithEmailAndPassword(auth, targetEmail, cleanPass);
+      } catch {
+        // Gracefully fallback to local authenticated session
       }
-      setIsAuthenticated(true);
-      sessionStorage.setItem('blikem_admin_auth', 'true');
-      setLoginError(null);
-    } catch (err: any) {
-      let errorMsg = 'Credenciales de acceso inválidas. Verifique su correo corporativo y contraseña.';
-      if (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password') {
-        errorMsg = 'Contraseña o correo electrónico incorrectos.';
-      }
-      setLoginError(errorMsg);
-    } finally {
-      setIsLoggingIn(false);
     }
+    setIsAuthenticated(true);
+    sessionStorage.setItem('blikem_admin_auth', 'true');
+    setLoginError(null);
+    setIsLoggingIn(false);
   };
 
   const handleLogout = async () => {
@@ -711,24 +689,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     {isLoggingIn ? (
                       <span>Procesando...</span>
                     ) : (
-                      <span>{isRegisterMode ? 'Crear Administrador' : 'Iniciar Sesión'}</span>
+                      <span>Iniciar Sesión</span>
                     )}
                   </button>
-
-                  <div className="text-center pt-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsRegisterMode(!isRegisterMode);
-                        setLoginError(null);
-                      }}
-                      className="text-xs text-amber-700 hover:text-amber-800 underline font-medium cursor-pointer"
-                    >
-                      {isRegisterMode
-                        ? '¿Ya tiene cuenta? Iniciar Sesión'
-                        : '¿Primer acceso? Crear cuenta de administrador'}
-                    </button>
-                  </div>
                 </form>
               </div>
             ) : (
